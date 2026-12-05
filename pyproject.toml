@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "coursebuilder"
+version = "0.1.0"
+description = "CLI tool for generating course builder HTML apps"
+requires-python = ">=3.9"
+dependencies = [
+    "click>=8.0",
+    "PyYAML>=6.0",
+    "Jinja2>=3.0",
+]
+
+[project.scripts]
+cb = "cb.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["cb*"]
+
+[tool.setuptools.package-data]
+cb = ["templates/*"]

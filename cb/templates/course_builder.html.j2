@@ -1,0 +1,1523 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Course Builder — {{ course.code }} {{ course.semester }}</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-size: 13px;
+  background: #eef0f3;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* ── Header ── */
+#header {
+  background: #1a3a5c;
+  color: white;
+  padding: 9px 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+#header-title { display: flex; flex-direction: column; min-width: 0; flex-shrink: 1; overflow: hidden; }
+#header h1 { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#header .sub { font-size: 11px; opacity: 0.6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#header .spacer { flex: 1; min-width: 8px; }
+#header button {
+  background: rgba(255,255,255,0.15);
+  border: 1px solid rgba(255,255,255,0.3);
+  color: white; padding: 5px 11px; border-radius: 4px;
+  cursor: pointer; font-size: 11px; flex-shrink: 0; white-space: nowrap;
+}
+#header button:hover { background: rgba(255,255,255,0.28); }
+#actions-wrap { position: relative; flex-shrink: 0; }
+#actions-btn { font-size: 15px; padding: 3px 10px; letter-spacing: 1px; }
+#actions-dropdown {
+  display: none; position: absolute; top: calc(100% + 7px); right: 0;
+  background: white; border: 1px solid #d0d4da; border-radius: 6px;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.14); min-width: 160px; z-index: 100;
+  overflow: hidden;
+}
+#actions-dropdown.open { display: block; }
+#actions-dropdown button {
+  display: block; width: 100%; text-align: left;
+  background: none; border: none; border-radius: 0;
+  color: #222; padding: 8px 14px; font-size: 12px;
+  cursor: pointer; white-space: nowrap;
+}
+#actions-dropdown button:hover { background: #f0f4f8; color: #111; }
+#actions-dropdown .menu-sep { height: 1px; background: #e8eaed; margin: 3px 0; }
+#actions-dropdown .menu-danger { color: #c0392b; }
+#actions-dropdown .menu-danger:hover { background: #fff0ee; }
+#save-status {
+  font-size: 10px; color: #90e0a0;
+  opacity: 0; transition: opacity 0.4s;
+}
+#header .sep { width: 1px; height: 16px; background: rgba(255,255,255,0.2); }
+
+/* ── Body layout ── */
+#body { display: flex; flex: 1; overflow: hidden; }
+
+/* ── Palette ── */
+#palette {
+  width: 255px;
+  flex-shrink: 0;
+  background: white;
+  border-right: 1px solid #d0d4da;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  transition: width 0.18s ease;
+}
+#palette.collapsed { width: 40px; }
+#palette.collapsed > *:not(#palette-top) { display: none; }
+#palette.collapsed #palette-top { padding: 8px 6px; justify-content: center; }
+#palette.collapsed #palette-top > *:not(#palette-toggle-btn) { display: none; }
+#palette-toggle-btn {
+  background: none; border: 1px solid transparent; color: #aaa;
+  padding: 3px; border-radius: 4px; cursor: pointer; flex-shrink: 0; line-height: 0;
+}
+#palette-toggle-btn:hover { background: #f0f2f5; border-color: #d0d4da; color: #555; }
+#palette-top {
+  padding: 8px 10px;
+  border-bottom: 1px solid #e8eaed;
+  flex-shrink: 0;
+  display: flex; align-items: center; gap: 7px;
+}
+#palette-top h2 {
+  font-size: 10px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: 0.9px;
+  color: #888; flex: 1;
+}
+#new-card-btn {
+  width: 100%; background: #2B7EC1; color: white;
+  border: none; padding: 6px 10px; border-radius: 4px;
+  cursor: pointer; font-size: 12px; font-weight: 500;
+}
+#new-card-btn:hover { background: #2369a4; }
+
+/* ── New card form ── */
+#new-card-form {
+  padding: 9px 11px;
+  border-bottom: 1px solid #e8eaed;
+  background: #f8f9fa;
+  display: none;
+}
+#new-card-form input,
+#new-card-form select,
+#new-card-form textarea {
+  width: 100%; padding: 5px 7px;
+  border: 1px solid #ccc; border-radius: 3px;
+  font-size: 12px; font-family: inherit; margin-bottom: 5px;
+}
+#new-card-form textarea { resize: none; }
+#new-card-form .form-row { display: flex; gap: 5px; }
+#new-card-form .form-row button {
+  flex: 1; padding: 5px; border-radius: 3px;
+  border: none; font-size: 12px; cursor: pointer;
+}
+#form-add { background: #2B7EC1; color: white; }
+#form-cancel { background: #e0e3e8; color: #444; }
+
+/* ── Legend ── */
+#legend {
+  padding: 7px 11px; border-bottom: 1px solid #e8eaed;
+  display: flex; flex-wrap: wrap; gap: 5px 10px; flex-shrink: 0;
+}
+.legend-item { display: flex; align-items: center; gap: 4px; font-size: 10px; color: #666; }
+.legend-swatch { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+
+/* ── Modules section ── */
+#modules-section {
+  padding: 6px 11px 7px; border-bottom: 1px solid #e8eaed; flex-shrink: 0;
+}
+#modules-view { display: flex; align-items: flex-start; gap: 6px; }
+#modules-chips { display: flex; flex-wrap: wrap; gap: 4px; flex: 1; }
+.mod-chip {
+  font-size: 9px; font-weight: 600; color: #777;
+  background: #f0f0f0; padding: 2px 5px; border-radius: 2px;
+}
+#modules-edit-btn {
+  font-size: 10px; color: #2B7EC1; background: none; border: none;
+  cursor: pointer; padding: 1px 3px; flex-shrink: 0; line-height: 1.4;
+}
+#modules-edit-btn:hover { text-decoration: underline; }
+#modules-ta {
+  width: 100%; height: 110px; font-size: 11px; font-family: inherit;
+  border: 1px solid #ccc; border-radius: 3px; padding: 5px; resize: none;
+}
+.mod-save   { background: #2B7EC1; color: white; }
+.mod-cancel { background: #e0e3e8; color: #444; }
+
+/* ── Palette card list ── */
+#palette-cards { flex: 1; overflow-y: auto; padding: 7px; min-height: 40px; }
+#palette-cards.drag-over { background: #f0f6ff; }
+
+/* ── Matrix ── */
+#matrix-wrap { flex: 1; overflow: auto; padding: 12px; }
+table#schedule { border-collapse: collapse; min-width: 640px; width: 100%; table-layout: fixed; }
+table#schedule th:first-child { width: 92px; }
+table#schedule th:not(:first-child) { width: calc((100% - 92px) / {{ meeting_days | length }}); }
+table#schedule th {
+  background: #1a3a5c; color: white;
+  padding: 7px 10px; font-size: 11px; font-weight: 600;
+  text-transform: uppercase; letter-spacing: 0.5px; white-space: nowrap;
+}
+.week-label {
+  background: #f0f2f5; padding: 6px 10px;
+  font-size: 11px; font-weight: 600; color: #555;
+  white-space: nowrap; vertical-align: top;
+  border: 1px solid #d0d4da; width: 92px;
+}
+.week-code {
+  font-size: 12px; font-weight: 700; color: #444;
+  letter-spacing: 0.03em; margin-bottom: 2px;
+}
+.week-note {
+  font-size: 10px; color: #888; font-weight: 400;
+  margin-top: 4px; line-height: 1.3; cursor: pointer;
+  white-space: normal;
+}
+.week-note:empty::after { content: '…'; color: #ddd; }
+.week-note:hover:empty::after { color: #bbb; }
+.week-note-input {
+  width: 100%; font-size: 10px; border: 1px solid #aaa;
+  border-radius: 2px; padding: 2px; resize: vertical;
+  font-family: inherit; line-height: 1.3; min-height: 36px;
+  box-sizing: border-box; white-space: normal;
+}
+.cell {
+  border: 1px solid #d0d4da; vertical-align: top;
+  padding: 4px; min-height: 58px;
+  background: white; transition: background 0.12s, border-color 0.12s;
+}
+.cell.drag-over { background: #e8f4ff; border: 1px dashed #2B7EC1; }
+.cell.no-class { background: #f7f8fa; }
+.cell-header {
+  display: flex; align-items: baseline; gap: 5px;
+  margin-bottom: 4px; min-height: 16px;
+}
+.cell-date { font-size: 9px; color: #bbb; font-weight: 500; flex-shrink: 0; }
+.cell-pipe { font-size: 9px; color: #ddd; flex-shrink: 0; }
+.cell-label {
+  font-size: 11px; font-weight: 600; color: #444;
+  cursor: text; flex: 1; min-width: 0;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.cell-label:empty::after { content: '—'; color: #ccc; font-weight: 400; }
+.cell-label:hover { color: #1a3a5c; }
+.cell-cards { min-height: 20px; }
+.cell-label-input {
+  font-size: 11px; font-weight: 600; font-family: inherit;
+  color: #1a3a5c; border: none;
+  border-bottom: 1px solid #2B7EC1; outline: none;
+  padding: 0; background: transparent; flex: 1; min-width: 0;
+}
+.recess-cell {
+  background: #fffbf0; text-align: center; padding: 10px;
+  font-size: 11px; font-style: italic; color: #aaa;
+  border: 1px solid #d0d4da;
+}
+
+/* ── Cards ── */
+.card {
+  background: white; border-left: 4px solid #ccc;
+  border-radius: 3px; padding: 5px 7px; margin-bottom: 4px;
+  cursor: grab; box-shadow: 0 1px 2px rgba(0,0,0,0.08);
+  user-select: none; transition: box-shadow 0.12s, opacity 0.15s;
+}
+.card:last-child { margin-bottom: 0; }
+.card:hover { box-shadow: 0 2px 6px rgba(0,0,0,0.14); }
+.card.dragging { opacity: 0.35; cursor: grabbing; }
+.card.drop-before { box-shadow: 0 -3px 0 0 #2B7EC1, 0 1px 2px rgba(0,0,0,0.08); }
+.card.drop-after  { box-shadow: 0  3px 0 0 #2B7EC1, 0 1px 2px rgba(0,0,0,0.08); }
+.cell-add-btn {
+  display: block; width: 100%; margin-top: 3px;
+  background: none; border: 1px dashed #ddd; border-radius: 3px;
+  color: #ccc; font-size: 11px; padding: 3px 0;
+  cursor: pointer; text-align: center; line-height: 1;
+}
+.cell-add-btn:hover { border-color: #aaa; color: #777; background: #f8f9fa; }
+#matrix-wrap.synopsis .cell-add-btn { display: none; }
+
+/* ── Cell annotation ── */
+.cell-annotation {
+  font-size: 11px; color: #555; line-height: 1.45;
+  margin-bottom: 4px; cursor: text; min-height: 4px;
+}
+.cell-annotation:empty::after { content: 'Add overview…'; color: #e0e0e0; font-style: italic; }
+.cell-annotation:hover:empty::after { color: #bbb; }
+.cell-annotation-input {
+  display: block; width: 100%; font-size: 11px; font-family: inherit;
+  color: #333; border: none; border-bottom: 1px solid #2B7EC1;
+  outline: none; padding: 0; background: transparent; resize: none;
+  line-height: 1.45; overflow: hidden;
+}
+
+/* ── Density modes ── */
+#matrix-wrap.condensed .card-desc   { display: none; }
+#matrix-wrap.condensed .card-module { display: none; }
+#matrix-wrap.condensed .card-url    { display: none; }
+#matrix-wrap.condensed .card        { padding: 3px 6px; }
+#matrix-wrap.synopsis .cell-cards   { display: none; }
+#matrix-wrap.synopsis .cell-annotation { font-size: 12px; color: #333; min-height: 48px; }
+.card-header { display: flex; align-items: baseline; gap: 5px; }
+.card-badge {
+  font-size: 9px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: 0.4px;
+  padding: 1px 4px; border-radius: 2px;
+  color: white; flex-shrink: 0;
+}
+.card-title { font-size: 12px; font-weight: 600; color: #1a1a1a; line-height: 1.3; flex: 1; min-width: 0; }
+.card-module {
+  font-size: 9px; font-weight: 600; color: #999;
+  background: #f0f0f0; padding: 1px 4px; border-radius: 2px;
+  flex-shrink: 0; margin-left: auto;
+}
+.card-desc {
+  font-size: 11px; color: #666; margin-top: 2px; line-height: 1.35;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.card-url {
+  font-size: 10px; color: #2B7EC1; margin-top: 3px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+.card[data-type="lecture"]  { border-left-color: #2B7EC1; }
+.card[data-type="lab"]      { border-left-color: #3A9B5C; }
+.card[data-type="activity"] { border-left-color: #D4921A; }
+.card[data-type="homework"] { border-left-color: #D45B4A; }
+.card[data-type="quiz"]     { border-left-color: #7B52AE; }
+.card[data-type="project"]  { border-left-color: #0F9B9B; }
+.card[data-type="reading"]  { border-left-color: #9B6240; }
+.card[data-type="note"]     { border-left-color: #888ea8; }
+
+.bg-lecture  { background: #2B7EC1; }
+.bg-lab      { background: #3A9B5C; }
+.bg-activity { background: #D4921A; }
+.bg-homework { background: #D45B4A; }
+.bg-quiz     { background: #7B52AE; }
+.bg-project  { background: #0F9B9B; }
+.bg-reading  { background: #9B6240; }
+.bg-note     { background: #888ea8; }
+
+/* ── Bin ── */
+#bin {
+  flex-shrink: 0; background: white; border-top: 2px solid #e0dbd6;
+  padding: 7px 12px; display: flex; align-items: center; gap: 9px; min-height: 50px;
+}
+#bin-label {
+  font-size: 10px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: 0.7px; color: #aaa; flex-shrink: 0;
+}
+#bin-drop {
+  flex: 1; min-height: 34px; border: 2px dashed #ddd; border-radius: 4px;
+  display: flex; align-items: center; padding: 3px 7px; gap: 5px; overflow-x: auto;
+  transition: background 0.12s, border-color 0.12s;
+}
+#bin-drop.drag-over { background: #fff0ee; border-color: #D45B4A; }
+#bin-drop:empty::after {
+  content: 'Drop cards here to remove them';
+  color: #ccc; font-size: 11px; font-style: italic; white-space: nowrap;
+}
+#empty-bin-btn {
+  background: #D45B4A; color: white; border: none;
+  padding: 5px 10px; border-radius: 3px; font-size: 11px; cursor: pointer; flex-shrink: 0;
+}
+#empty-bin-btn:hover { background: #bf4030; }
+
+/* ── Help modal ── */
+#help-overlay {
+  display: none; position: fixed; inset: 0;
+  background: rgba(0,0,0,0.45); z-index: 300;
+  align-items: center; justify-content: center;
+}
+#help-overlay.open { display: flex; }
+#help-box {
+  background: white; border-radius: 8px;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.22);
+  width: 520px; max-width: 95vw; max-height: 85vh;
+  display: flex; flex-direction: column; overflow: hidden;
+}
+#help-box h2 {
+  font-size: 14px; font-weight: 700; padding: 14px 18px 12px;
+  border-bottom: 1px solid #e8eaed; display: flex;
+  align-items: center; justify-content: space-between;
+}
+#help-close {
+  background: none; border: none; font-size: 16px;
+  color: #999; cursor: pointer; padding: 2px 6px; border-radius: 3px;
+}
+#help-close:hover { background: #f0f0f0; color: #333; }
+#help-body { padding: 14px 18px; overflow-y: auto; font-size: 12px; line-height: 1.6; color: #333; }
+#help-body h3 { font-size: 11px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: 0.7px; color: #888; margin: 14px 0 5px; }
+#help-body h3:first-child { margin-top: 0; }
+#help-body ul { margin: 0 0 4px 16px; padding: 0; }
+#help-body li { margin-bottom: 3px; }
+#help-body code {
+  font-family: monospace; font-size: 11px;
+  background: #f0f0f0; padding: 1px 4px; border-radius: 2px;
+}
+
+/* ── Modal ── */
+#modal-overlay {
+  display: none;
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,0.45);
+  z-index: 200;
+  align-items: center;
+  justify-content: center;
+}
+#modal-overlay.open { display: flex; }
+#modal {
+  background: white; border-radius: 6px;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.22);
+  width: 480px; max-width: 95vw;
+  display: flex; flex-direction: column;
+  overflow: hidden;
+}
+#modal-header {
+  padding: 13px 16px 11px;
+  border-bottom: 1px solid #e8eaed;
+  display: flex; align-items: center; gap: 8px;
+}
+#modal-header-badge { flex-shrink: 0; }
+#modal-header-title { font-size: 14px; font-weight: 600; flex: 1; color: #111; }
+#modal-close {
+  background: none; border: none; font-size: 16px; color: #999;
+  cursor: pointer; padding: 2px 6px; border-radius: 3px; line-height: 1;
+}
+#modal-close:hover { background: #f0f0f0; color: #333; }
+#modal-body { padding: 14px 16px; overflow-y: auto; }
+#modal-body label {
+  display: block; font-size: 10px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: 0.7px;
+  color: #888; margin-bottom: 4px; margin-top: 11px;
+}
+#modal-body label:first-child { margin-top: 0; }
+#modal-body input[type="text"],
+#modal-body input[type="url"],
+#modal-body select,
+#modal-body textarea {
+  width: 100%; padding: 6px 8px;
+  border: 1px solid #d0d4da; border-radius: 4px;
+  font-size: 13px; font-family: inherit;
+}
+#modal-body input:focus,
+#modal-body select:focus,
+#modal-body textarea:focus { outline: none; border-color: #2B7EC1; box-shadow: 0 0 0 2px rgba(43,126,193,0.15); }
+#modal-body textarea { resize: vertical; }
+#m-notes    { height: 56px; }
+#m-desc     { height: 90px; }
+#m-desc-preview {
+  display: none; margin-top: 6px; padding: 7px 9px;
+  background: #f8f9fa; border: 1px solid #e8eaed; border-radius: 4px;
+  font-size: 12px; color: #333; line-height: 1.5;
+}
+#m-desc-preview:not(:empty) { display: block; }
+#m-desc-preview p  { margin: 0 0 5px; }
+#m-desc-preview p:last-child { margin-bottom: 0; }
+#m-desc-preview h1,#m-desc-preview h2,#m-desc-preview h3 {
+  font-size: 12px; font-weight: 700; margin: 6px 0 2px;
+}
+#m-desc-preview ul { margin: 2px 0 5px 16px; padding: 0; }
+#m-desc-preview li { margin-bottom: 2px; }
+#m-desc-preview strong { font-weight: 700; }
+#m-desc-preview em { font-style: italic; }
+#m-desc-preview code {
+  font-family: monospace; font-size: 11px;
+  background: #eee; padding: 1px 3px; border-radius: 2px;
+}
+#m-desc-preview a { color: #2B7EC1; }
+.url-row { display: flex; gap: 7px; align-items: center; }
+.url-row input { flex: 1; }
+#m-url-open {
+  font-size: 11px; color: #2B7EC1; text-decoration: none;
+  white-space: nowrap; padding: 5px 7px;
+  border: 1px solid #d0d4da; border-radius: 4px;
+  display: none;
+}
+#m-url-open:hover { background: #f0f6ff; }
+#modal-footer {
+  padding: 10px 16px; border-top: 1px solid #e8eaed;
+  display: flex; justify-content: flex-end; gap: 7px;
+}
+#modal-save {
+  background: #2B7EC1; color: white; border: none;
+  padding: 6px 16px; border-radius: 4px; font-size: 13px; cursor: pointer;
+}
+#modal-save:hover { background: #2369a4; }
+#modal-cancel {
+  background: #e8eaed; color: #444; border: none;
+  padding: 6px 14px; border-radius: 4px; font-size: 13px; cursor: pointer;
+}
+#modal-cancel:hover { background: #dde0e4; }
+#modal-save-new {
+  background: #e8f1f9; color: #2B7EC1; border: 1px solid #c0d8ef;
+  padding: 6px 14px; border-radius: 4px; font-size: 13px; cursor: pointer;
+}
+#modal-save-new:hover { background: #d0e6f7; }
+</style>
+</head>
+<body>
+
+<div id="header">
+  <div id="header-title">
+    <h1>Course Builder</h1>
+    <span class="sub">{{ course.code }} · {{ course.title }} · {{ course.semester }}</span>
+  </div>
+  <div class="spacer"></div>
+  <span id="save-status">✓ Saved</span>
+  <button id="density-btn" onclick="cycleDensity()" title="Cycle view density">Expanded</button>
+  <button onclick="openHelp()" title="Help" style="font-weight:700; padding:5px 9px;">?</button>
+  <div id="actions-wrap">
+    <button id="actions-btn" onclick="toggleActionsMenu()" title="Actions">⋯</button>
+    <div id="actions-dropdown">
+      <button onclick="exportHTML();   closeActionsMenu()">Export HTML</button>
+      <button onclick="exportJSON();   closeActionsMenu()">Save JSON</button>
+      <button onclick="triggerLoad();  closeActionsMenu()">Load JSON</button>
+      <button onclick="triggerImportCSV(); closeActionsMenu()">Import Cards (CSV)</button>
+      <div class="menu-sep"></div>
+      <button class="menu-danger" onclick="resetState()">Reset</button>
+    </div>
+  </div>
+  <input type="file" id="import-csv-input" accept=".csv,.txt" style="display:none" onchange="importFromCSV(event)">
+  <input type="file" id="load-file-input" accept=".json" style="display:none" onchange="loadFromFile(event)">
+</div>
+
+<div id="body">
+  <div id="palette">
+    <div id="palette-top">
+      <button id="palette-toggle-btn" onclick="togglePalette()" title="Toggle panel"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="1.5" y="1.5" width="13" height="13" rx="2.5" stroke="currentColor" stroke-width="1.5"/><line x1="5.5" y1="1.5" x2="5.5" y2="14.5" stroke="currentColor" stroke-width="1.5"/></svg></button>
+      <h2>Card Library</h2>
+      <button id="new-card-btn" onclick="toggleForm()">+ New Card</button>
+    </div>
+
+    <div id="new-card-form">
+      <input id="f-title" type="text" placeholder="Title" />
+      <select id="f-type">
+        <option value="lecture">Lecture</option>
+        <option value="lab">Lab</option>
+        <option value="activity">Activity</option>
+        <option value="homework">Homework</option>
+        <option value="quiz">Quiz</option>
+        <option value="project">Project</option>
+        <option value="reading">Reading</option>
+        <option value="note">Note</option>
+      </select>
+      <select id="f-module"><option value="">— module —</option></select>
+      <textarea id="f-desc" placeholder="Description — shown on card, markdown OK" style="height:52px;"></textarea>
+      <input id="f-url" type="url" placeholder="URL (optional)" />
+      <input id="f-url-label" type="text" placeholder="Link text (optional)" />
+      <div class="form-row">
+        <button id="form-add" onclick="addCard()">Add</button>
+        <button id="form-cancel" onclick="toggleForm()">Cancel</button>
+      </div>
+    </div>
+
+    <div id="legend"></div>
+
+    <div id="modules-section">
+      <div id="modules-view">
+        <div id="modules-chips"></div>
+        <button id="modules-edit-btn" onclick="startEditModules()">Edit</button>
+      </div>
+      <div id="modules-edit" style="display:none">
+        <textarea id="modules-ta" placeholder="One module per line"></textarea>
+        <div class="form-row" style="margin-top:5px">
+          <button class="mod-save" onclick="saveModules()">Save</button>
+          <button class="mod-cancel" onclick="cancelEditModules()">Cancel</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="palette-cards"
+      data-container="palette"
+      ondragover="onDragOver(event)"
+      ondrop="onDrop(event)"
+      ondragenter="onContainerEnter(event)"
+      ondragleave="onContainerLeave(event)">
+    </div>
+  </div>
+
+  <div id="matrix-wrap">
+    <table id="schedule">
+      <thead>
+        <tr>
+          <th>Week</th>
+          {% for label in day_labels %}<th>{{ label }}</th>{% endfor %}
+        </tr>
+      </thead>
+      <tbody id="sched-body"></tbody>
+    </table>
+  </div>
+</div>
+
+<div id="bin">
+  <span id="bin-label">Holding Bin</span>
+  <div id="bin-drop"
+    data-container="bin"
+    ondragover="onDragOver(event)"
+    ondrop="onDrop(event)"
+    ondragenter="onContainerEnter(event)"
+    ondragleave="onContainerLeave(event)">
+  </div>
+  <button id="empty-bin-btn" onclick="emptyBin()">Empty Bin</button>
+</div>
+
+<!-- Help modal -->
+<div id="help-overlay" onclick="helpOverlayClick(event)">
+  <div id="help-box">
+    <h2>Course Builder — How to Use <button id="help-close" onclick="closeHelp()">✕</button></h2>
+    <div id="help-body">
+      <h3>Cards</h3>
+      <ul>
+        <li><strong>Drag</strong> a card from the palette onto any day cell to schedule it.</li>
+        <li><strong>Drag</strong> between cells to reschedule; drag within a cell to reorder.</li>
+        <li><strong>Double-click</strong> a card to edit its title, type, module, description, and URL.</li>
+        <li>The description field supports basic markdown (<code>**bold**</code>, <code>*italic*</code>, <code>- lists</code>).</li>
+        <li>Drag a card to the <strong>Holding Bin</strong> to remove it; use <em>Empty Bin</em> to delete permanently.</li>
+      </ul>
+      <h3>Day Cells</h3>
+      <ul>
+        <li><strong>Click the topic label</strong> (next to the date) to name the day's theme.</li>
+        <li><strong>Click the annotation area</strong> below the label to add a longer overview. Press Escape to cancel.</li>
+      </ul>
+      <h3>Views</h3>
+      <ul>
+        <li><strong>Expanded</strong> — full card detail (default).</li>
+        <li><strong>Condensed</strong> — type badge and title only.</li>
+        <li><strong>Synopsis</strong> — annotations only; cards hidden. Good for reviewing the course narrative.</li>
+        <li>Click the <strong>Expanded / Condensed / Synopsis</strong> button in the header to cycle.</li>
+        <li>Collapse the left panel with the <strong>sidebar icon</strong> in the Card Library header.</li>
+      </ul>
+      <h3>Saving &amp; Importing</h3>
+      <ul>
+        <li>State auto-saves to <strong>localStorage</strong> after every change — reloading the tab restores your work.</li>
+        <li>Use <strong>Save JSON</strong> for a portable backup file; <strong>Load JSON</strong> to restore it.</li>
+        <li><strong>Import Cards (CSV)</strong> adds cards to the palette. Expected columns: <code>title, type, module, description, url, url_label</code>. Duplicates are skipped.</li>
+        <li><strong>Export HTML</strong> saves the schedule as a standalone HTML table.</li>
+      </ul>
+      <h3>Modules</h3>
+      <ul>
+        <li>The module list in the palette is editable — click <strong>Edit</strong> to add, remove, or rename modules.</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<!-- Card detail modal -->
+<div id="modal-overlay" onclick="overlayClick(event)">
+  <div id="modal">
+    <div id="modal-header">
+      <span id="modal-header-badge" class="card-badge"></span>
+      <span id="modal-header-title"></span>
+      <button id="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div id="modal-body">
+      <label>Title</label>
+      <input id="m-title" type="text" />
+      <label>Type</label>
+      <select id="m-type">
+        <option value="lecture">Lecture</option>
+        <option value="lab">Lab</option>
+        <option value="activity">Activity</option>
+        <option value="homework">Homework</option>
+        <option value="quiz">Quiz</option>
+        <option value="project">Project</option>
+        <option value="reading">Reading</option>
+        <option value="note">Note</option>
+      </select>
+      <label>Module</label>
+      <select id="m-module"><option value="">— no module —</option></select>
+      <label>Description <span style="font-weight:400;text-transform:none;letter-spacing:0;color:#bbb;">— shown on card · markdown OK</span></label>
+      <textarea id="m-desc" oninput="updateDescPreview()"></textarea>
+      <div id="m-desc-preview"></div>
+      <label>URL</label>
+      <div class="url-row">
+        <input id="m-url" type="url" placeholder="https://" oninput="syncUrlLink()" />
+        <a id="m-url-open" href="#" target="_blank">Open ↗</a>
+      </div>
+      <label>Link text <span style="font-weight:400;text-transform:none;letter-spacing:0;color:#bbb;">(anchor name shown on card)</span></label>
+      <input id="m-url-label" type="text" placeholder="e.g. Slides, Notebook, Assignment" />
+    </div>
+    <div id="modal-footer">
+      <button id="modal-cancel" onclick="closeModal()">Cancel</button>
+      <button id="modal-save-new" onclick="saveModalAndNew()">Save & New</button>
+      <button id="modal-save" onclick="saveModal()">Save</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── Config ────────────────────────────────────────────────────────────────────
+
+const TYPES = {
+  lecture:  { short: 'Lec',  bg: 'bg-lecture',  color: '#2B7EC1' },
+  lab:      { short: 'Lab',  bg: 'bg-lab',      color: '#3A9B5C' },
+  activity: { short: 'Act',  bg: 'bg-activity', color: '#D4921A' },
+  homework: { short: 'HW',   bg: 'bg-homework', color: '#D45B4A' },
+  quiz:     { short: 'Quiz', bg: 'bg-quiz',     color: '#7B52AE' },
+  project:  { short: 'Proj', bg: 'bg-project',  color: '#0F9B9B' },
+  reading:  { short: 'Read', bg: 'bg-reading',  color: '#9B6240' },
+  note:     { short: 'Note', bg: 'bg-note',     color: '#888ea8' },
+};
+
+const DAY_LABELS = {
+  mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday'
+};
+
+const STORAGE_KEY = '{{ storage_key }}';
+
+const MODULES = {{ modules_json }};
+
+const MEETING_DAYS = {{ meeting_days_json }};
+
+const WEEKS = {{ weeks_json }};
+
+// ── State ─────────────────────────────────────────────────────────────────────
+
+let cards = {};
+let nextId = 1;
+let containers = { palette: [], bin: [] };
+let cellLabels = {};
+let cellNotes = {};
+let weekNotes = {};
+let modules = [...MODULES];
+let modalCardId = null;
+
+for (const w of WEEKS) {
+  if (!w.recess) {
+    for (const day of MEETING_DAYS) {
+      containers[w.id + '-' + day] = [];
+    }
+  }
+}
+
+let dragId = null;
+let dragSrc = null;
+let dragOverCard = null;
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+
+function mk(title, type, module, desc, url, urlLabel) {
+  const id = 'c' + String(nextId++).padStart(3, '0');
+  cards[id] = { id, title, type, module: module || '', description: desc || '', url: url || '', urlLabel: urlLabel || '' };
+  return id;
+}
+
+function descPlain(text) {
+  if (!text) return '';
+  return text
+    .replace(/\*\*(.+?)\*\*/g, '$1').replace(/\*(.+?)\*/g, '$1')
+    .replace(/`(.+?)`/g, '$1').replace(/\[(.+?)\]\(.+?\)/g, '$1')
+    .replace(/^#{1,3}\s+/gm, '').replace(/^\s*[-*]\s+/gm, '')
+    .replace(/\n+/g, ' ').trim();
+}
+
+function put(id, container) { containers[container].push(id); }
+
+function findContainer(cardId) {
+  for (const [cid, ids] of Object.entries(containers)) {
+    if (ids.includes(cardId)) return cid;
+  }
+  return null;
+}
+
+// ── Persistence ───────────────────────────────────────────────────────────────
+
+function saveState() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, cards, containers, cellLabels, cellNotes, weekNotes, modules, nextId }));
+  const el = document.getElementById('save-status');
+  if (el) {
+    el.style.opacity = '0.9';
+    clearTimeout(el._t);
+    el._t = setTimeout(() => { el.style.opacity = '0'; }, 2000);
+  }
+}
+
+function loadState() {
+  const raw = localStorage.getItem(STORAGE_KEY);
+  if (!raw) return false;
+  try {
+    const s = JSON.parse(raw);
+    if (!s.cards || !s.containers) return false;
+    cards = s.cards;
+    containers = s.containers;
+    cellLabels = s.cellLabels || {};
+    cellNotes  = s.cellNotes  || {};
+    weekNotes  = s.weekNotes  || {};
+    modules = s.modules || [...MODULES];
+    nextId = s.nextId || 1;
+    migrateCards();
+    return true;
+  } catch(e) { return false; }
+}
+
+function applyState(data) {
+  if (!data.cards || !data.containers) { alert('Unrecognised file format.'); return; }
+  cards = data.cards;
+  containers = data.containers;
+  cellLabels = data.cellLabels || {};
+  cellNotes  = data.cellNotes  || {};
+  weekNotes  = data.weekNotes  || {};
+  modules = data.modules || [...MODULES];
+  migrateCards();
+  const nums = Object.keys(data.cards).map(k => parseInt(k.replace(/\D/g,'')) || 0);
+  nextId = data.nextId || (nums.length ? Math.max(...nums) + 1 : 1);
+  saveState();
+  renderMatrix();
+  renderContainer('palette');
+  renderContainer('bin');
+}
+
+function triggerLoad() { document.getElementById('load-file-input').click(); }
+
+function loadFromFile(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = evt => {
+    try { applyState(JSON.parse(evt.target.result)); }
+    catch(err) { alert('Could not parse file — make sure it is a JSON state file.'); }
+  };
+  reader.readAsText(file);
+  e.target.value = '';
+}
+
+function resetState() {
+  if (confirm('Reset to the default schedule? All changes will be lost.')) {
+    localStorage.removeItem(STORAGE_KEY);
+    location.reload();
+  }
+}
+
+// ── Migration & module selects ────────────────────────────────────────────────
+
+function migrateCards() {
+  for (const card of Object.values(cards)) {
+    if ('notes' in card) {
+      if (!card.description && card.notes) card.description = card.notes;
+      delete card.notes;
+    }
+    if (!('module' in card)) card.module = '';
+  }
+}
+
+function populateModuleSelects() {
+  const opts = '<option value="">— no module —</option>' +
+    modules.map(m => `<option value="${m}">${m}</option>`).join('');
+  ['m-module', 'f-module'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.innerHTML = opts;
+  });
+  renderModuleChips();
+}
+
+function renderModuleChips() {
+  document.getElementById('modules-chips').innerHTML =
+    modules.map(m => `<span class="mod-chip">${m}</span>`).join('');
+}
+
+function startEditModules() {
+  document.getElementById('modules-ta').value = modules.join('\n');
+  document.getElementById('modules-view').style.display = 'none';
+  document.getElementById('modules-edit').style.display = 'block';
+  document.getElementById('modules-ta').focus();
+}
+
+function cancelEditModules() {
+  document.getElementById('modules-view').style.display = 'flex';
+  document.getElementById('modules-edit').style.display = 'none';
+}
+
+function saveModules() {
+  modules = document.getElementById('modules-ta').value
+    .split('\n').map(s => s.trim()).filter(Boolean);
+  populateModuleSelects();
+  if (modalCardId) document.getElementById('m-module').value = cards[modalCardId].module || '';
+  saveState();
+  cancelEditModules();
+}
+
+// ── Initial data ──────────────────────────────────────────────────────────────
+
+if (!loadState()) {
+  const _seed = {{ initial_state_json }};
+  cards = _seed.cards;
+  containers = _seed.containers;
+  nextId = _seed.nextId;
+}
+
+// ── Render: Legend ────────────────────────────────────────────────────────────
+
+function renderLegend() {
+  document.getElementById('legend').innerHTML =
+    Object.entries(TYPES).map(([t, cfg]) =>
+      `<div class="legend-item">
+        <div class="legend-swatch" style="background:${cfg.color}"></div>
+        <span>${cfg.short}</span>
+      </div>`
+    ).join('');
+}
+
+// ── Render: Card element ──────────────────────────────────────────────────────
+
+function cardEl(id) {
+  const c = cards[id];
+  const cfg = TYPES[c.type] || TYPES.lecture;
+  const div = document.createElement('div');
+  div.className = 'card';
+  div.dataset.cardId = id;
+  div.dataset.type = c.type;
+  div.draggable = true;
+  const dp = descPlain(c.description);
+  div.innerHTML = `
+    <div class="card-header">
+      <span class="card-badge ${cfg.bg}">${cfg.short}</span>
+      <span class="card-title">${c.title}</span>
+      ${c.module ? `<span class="card-module">${c.module}</span>` : ''}
+    </div>
+    ${dp  ? `<div class="card-desc">${dp}</div>` : ''}
+    ${c.url ? `<div class="card-url">↗ ${c.urlLabel || 'link'}</div>` : ''}`;
+  div.addEventListener('dragstart',  onDragStart);
+  div.addEventListener('dragend',    onDragEnd);
+  div.addEventListener('dragover',   onCardDragOver);
+  div.addEventListener('dragleave',  onCardDragLeave);
+  div.addEventListener('drop',       onCardDrop);
+  div.addEventListener('dblclick',   e => { e.stopPropagation(); openModal(id); });
+  return div;
+}
+
+// ── Render: Container ─────────────────────────────────────────────────────────
+
+function renderContainer(id) {
+  let el;
+  if (id === 'palette') el = document.getElementById('palette-cards');
+  else if (id === 'bin') el = document.getElementById('bin-drop');
+  else el = document.querySelector(`[data-container="${id}"]`);
+  if (!el) return;
+  el.innerHTML = '';
+  for (const cid of containers[id] || []) el.appendChild(cardEl(cid));
+}
+
+// ── Render: Matrix ────────────────────────────────────────────────────────────
+
+function renderMatrix() {
+  const tbody = document.getElementById('sched-body');
+  tbody.innerHTML = '';
+  for (const w of WEEKS) {
+    const tr = document.createElement('tr');
+    const th = document.createElement('td');
+    th.className = 'week-label';
+    const wCode = document.createElement('div');
+    wCode.className = 'week-code';
+    wCode.textContent = w.id.toUpperCase();
+    th.appendChild(wCode);
+    const wLabelText = document.createElement('div');
+    wLabelText.textContent = w.label;
+    th.appendChild(wLabelText);
+    const wNoteDiv = document.createElement('div');
+    wNoteDiv.className = 'week-note';
+    wNoteDiv.textContent = weekNotes[w.id] || '';
+    wNoteDiv.addEventListener('click', () => editWeekNote(wNoteDiv, w.id));
+    th.appendChild(wNoteDiv);
+    tr.appendChild(th);
+
+    if (w.recess) {
+      const td = document.createElement('td');
+      td.className = 'recess-cell';
+      td.colSpan = MEETING_DAYS.length;
+      td.textContent = w.recessLabel || 'No Classes';
+      tr.appendChild(td);
+    } else {
+      for (const col of MEETING_DAYS) {
+        const td = document.createElement('td');
+        if (!w[col]) {
+          td.className = 'cell no-class';
+        } else {
+          const cid = `${w.id}-${col}`;
+          td.className = 'cell';
+
+          const header = document.createElement('div');
+          header.className = 'cell-header';
+
+          const dateSpan = document.createElement('span');
+          dateSpan.className = 'cell-date';
+          dateSpan.textContent = w[col];
+          header.appendChild(dateSpan);
+
+          const pipe = document.createElement('span');
+          pipe.className = 'cell-pipe';
+          pipe.textContent = '|';
+          header.appendChild(pipe);
+
+          const labelSpan = document.createElement('span');
+          labelSpan.className = 'cell-label';
+          labelSpan.textContent = cellLabels[cid] || '';
+          labelSpan.addEventListener('click', () => editCellLabel(labelSpan, cid));
+          header.appendChild(labelSpan);
+
+          td.appendChild(header);
+
+          const noteDiv = document.createElement('div');
+          noteDiv.className = 'cell-annotation';
+          noteDiv.textContent = cellNotes[cid] || '';
+          noteDiv.addEventListener('click', () => editCellNote(noteDiv, cid));
+          td.appendChild(noteDiv);
+
+          const cardsDiv = document.createElement('div');
+          cardsDiv.className = 'cell-cards';
+          cardsDiv.dataset.container = cid;
+          cardsDiv.addEventListener('dragover',  onDragOver);
+          cardsDiv.addEventListener('drop',      onDrop);
+          cardsDiv.addEventListener('dragenter', onContainerEnter);
+          cardsDiv.addEventListener('dragleave', onContainerLeave);
+          for (const cardId of containers[cid] || []) cardsDiv.appendChild(cardEl(cardId));
+          td.appendChild(cardsDiv);
+
+          const addBtn = document.createElement('button');
+          addBtn.className = 'cell-add-btn';
+          addBtn.textContent = '+';
+          addBtn.title = 'Add card to this cell';
+          addBtn.addEventListener('click', () => addCardToCell(cid));
+          td.appendChild(addBtn);
+        }
+        tr.appendChild(td);
+      }
+    }
+    tbody.appendChild(tr);
+  }
+}
+
+// ── Drag & Drop ───────────────────────────────────────────────────────────────
+
+function onDragStart(e) {
+  if (modalCardId) return;
+  dragId  = e.currentTarget.dataset.cardId;
+  dragSrc = e.currentTarget.closest('[data-container]')?.dataset.container ?? null;
+  e.currentTarget.classList.add('dragging');
+  e.dataTransfer.effectAllowed = 'move';
+  e.dataTransfer.setData('text/plain', dragId);
+}
+
+function onDragEnd(e) {
+  e.currentTarget.classList.remove('dragging');
+  clearDropIndicator();
+}
+function onDragOver(e) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; }
+
+function clearDropIndicator() {
+  if (dragOverCard) {
+    dragOverCard.classList.remove('drop-before', 'drop-after');
+    dragOverCard = null;
+  }
+}
+
+function onCardDragOver(e) {
+  e.preventDefault();
+  const card = e.currentTarget;
+  if (card.dataset.cardId === dragId) return;
+  const rect = card.getBoundingClientRect();
+  const cls = e.clientY < rect.top + rect.height / 2 ? 'drop-before' : 'drop-after';
+  if (dragOverCard !== card || !card.classList.contains(cls)) {
+    clearDropIndicator();
+    dragOverCard = card;
+    card.classList.add(cls);
+  }
+  e.dataTransfer.dropEffect = 'move';
+}
+
+function onCardDragLeave(e) {
+  if (e.currentTarget === dragOverCard && !e.currentTarget.contains(e.relatedTarget)) {
+    clearDropIndicator();
+  }
+}
+
+function onCardDrop(e) {
+  e.preventDefault();
+  e.stopPropagation();
+  const targetCard = e.currentTarget;
+  const targetId = targetCard.dataset.cardId;
+  const dest = targetCard.closest('[data-container]')?.dataset.container;
+  if (!dragId || !dest) { clearDropIndicator(); return; }
+
+  const rect = targetCard.getBoundingClientRect();
+  const pos = e.clientY < rect.top + rect.height / 2 ? 'before' : 'after';
+  clearDropIndicator();
+
+  containers[dragSrc] = containers[dragSrc].filter(id => id !== dragId);
+  if (!containers[dest]) containers[dest] = [];
+  const targetIdx = containers[dest].indexOf(targetId);
+  const insertIdx = pos === 'before' ? targetIdx : targetIdx + 1;
+  containers[dest].splice(insertIdx < 0 ? containers[dest].length : insertIdx, 0, dragId);
+
+  document.querySelectorAll('.cell.drag-over, .cell-cards.drag-over, #palette-cards.drag-over, #bin-drop.drag-over')
+    .forEach(el => el.classList.remove('drag-over'));
+  renderContainer(dragSrc);
+  if (dest !== dragSrc) renderContainer(dest);
+  saveState();
+  dragId = null; dragSrc = null;
+}
+
+function onContainerEnter(e) {
+  if (e.currentTarget.dataset.container) {
+    e.currentTarget.classList.add('drag-over');
+    e.currentTarget.closest?.('.cell')?.classList.add('drag-over');
+  }
+}
+function onContainerLeave(e) {
+  if (!e.currentTarget.contains(e.relatedTarget)) {
+    e.currentTarget.classList.remove('drag-over');
+    e.currentTarget.closest?.('.cell')?.classList.remove('drag-over');
+  }
+}
+
+function onDrop(e) {
+  e.preventDefault();
+  const target = e.currentTarget;
+  target.classList.remove('drag-over');
+  target.closest?.('.cell')?.classList.remove('drag-over');
+  if (!dragId || !dragSrc) return;
+  const dest = target.dataset.container;
+  if (!dest || dest === dragSrc) return;
+
+  containers[dragSrc] = containers[dragSrc].filter(id => id !== dragId);
+  if (!containers[dest]) containers[dest] = [];
+  containers[dest].push(dragId);
+
+  renderContainer(dragSrc);
+  renderContainer(dest);
+  saveState();
+  dragId = null; dragSrc = null;
+}
+
+// ── Cell labels ───────────────────────────────────────────────────────────────
+
+function editCellLabel(span, cid) {
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.className = 'cell-label-input';
+  input.value = cellLabels[cid] || '';
+  input.placeholder = 'add topic…';
+  span.replaceWith(input);
+  input.focus();
+  input.select();
+
+  function commit() {
+    const val = input.value.trim();
+    cellLabels[cid] = val;
+    const newSpan = document.createElement('span');
+    newSpan.className = 'cell-label';
+    newSpan.textContent = val;
+    newSpan.addEventListener('click', () => editCellLabel(newSpan, cid));
+    input.replaceWith(newSpan);
+    saveState();
+  }
+
+  input.addEventListener('blur', commit);
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter')  { e.preventDefault(); input.blur(); }
+    if (e.key === 'Escape') { input.value = cellLabels[cid] || ''; input.blur(); }
+  });
+}
+
+function editCellNote(div, cid) {
+  const ta = document.createElement('textarea');
+  ta.className = 'cell-annotation-input';
+  ta.value = cellNotes[cid] || '';
+  ta.placeholder = 'Add overview…';
+  ta.rows = 3;
+  div.replaceWith(ta);
+  ta.focus();
+  ta.style.height = ta.scrollHeight + 'px';
+  ta.addEventListener('input', () => { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; });
+
+  function commit() {
+    const val = ta.value.trim();
+    cellNotes[cid] = val;
+    const newDiv = document.createElement('div');
+    newDiv.className = 'cell-annotation';
+    newDiv.textContent = val;
+    newDiv.addEventListener('click', () => editCellNote(newDiv, cid));
+    ta.replaceWith(newDiv);
+    saveState();
+  }
+
+  ta.addEventListener('blur', commit);
+  ta.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { ta.value = cellNotes[cid] || ''; ta.blur(); }
+  });
+}
+
+function editWeekNote(div, wid) {
+  const ta = document.createElement('textarea');
+  ta.className = 'week-note-input';
+  ta.value = weekNotes[wid] || '';
+  ta.placeholder = 'Week note…';
+  ta.rows = 3;
+  div.replaceWith(ta);
+  ta.focus();
+
+  function commit() {
+    const val = ta.value.trim();
+    weekNotes[wid] = val;
+    const newDiv = document.createElement('div');
+    newDiv.className = 'week-note';
+    newDiv.textContent = val;
+    newDiv.addEventListener('click', () => editWeekNote(newDiv, wid));
+    ta.replaceWith(newDiv);
+    saveState();
+  }
+
+  ta.addEventListener('blur', commit);
+  ta.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { ta.value = weekNotes[wid] || ''; ta.blur(); }
+  });
+}
+
+// ── New card form ─────────────────────────────────────────────────────────────
+
+function toggleForm() {
+  const f = document.getElementById('new-card-form');
+  f.style.display = f.style.display === 'block' ? 'none' : 'block';
+  if (f.style.display === 'block') document.getElementById('f-title').focus();
+}
+
+function addCard() {
+  const title = document.getElementById('f-title').value.trim();
+  if (!title) return;
+  const id = mk(
+    title,
+    document.getElementById('f-type').value,
+    document.getElementById('f-module').value,
+    document.getElementById('f-desc').value.trim(),
+    document.getElementById('f-url').value.trim(),
+    document.getElementById('f-url-label').value.trim()
+  );
+  put(id, 'palette');
+  renderContainer('palette');
+  ['f-title','f-desc','f-url','f-url-label'].forEach(i => document.getElementById(i).value = '');
+  document.getElementById('f-module').value = '';
+  saveState();
+  toggleForm();
+}
+
+// ── Markdown ──────────────────────────────────────────────────────────────────
+
+function mdInline(t) {
+  return t
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*(.+?)\*/g,     '<em>$1</em>')
+    .replace(/`(.+?)`/g,       '<code>$1</code>')
+    .replace(/\[(.+?)\]\((.+?)\)/g, '<a href="$2" target="_blank">$1</a>');
+}
+
+function renderMarkdown(text) {
+  const esc = s => s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  const lines = text.split('\n');
+  let html = '', inList = false;
+  for (const line of lines) {
+    const hm = line.match(/^(#{1,3})\s+(.+)/);
+    if (hm) {
+      if (inList) { html += '</ul>'; inList = false; }
+      html += `<h${hm[1].length}>${mdInline(esc(hm[2]))}</h${hm[1].length}>`;
+      continue;
+    }
+    const lm = line.match(/^\s*[-*]\s+(.+)/);
+    if (lm) {
+      if (!inList) { html += '<ul>'; inList = true; }
+      html += `<li>${mdInline(esc(lm[1]))}</li>`;
+      continue;
+    }
+    if (inList) { html += '</ul>'; inList = false; }
+    if (!line.trim()) { html += ''; continue; }
+    html += `<p>${mdInline(esc(line))}</p>`;
+  }
+  if (inList) html += '</ul>';
+  return html;
+}
+
+function updateDescPreview() {
+  const text = document.getElementById('m-desc').value.trim();
+  document.getElementById('m-desc-preview').innerHTML = text ? renderMarkdown(text) : '';
+}
+
+// ── Modal ─────────────────────────────────────────────────────────────────────
+
+function openModal(id) {
+  const c = cards[id];
+  const cfg = TYPES[c.type] || TYPES.lecture;
+  modalCardId = id;
+
+  const badge = document.getElementById('modal-header-badge');
+  badge.textContent = cfg.short;
+  badge.className = `card-badge ${cfg.bg}`;
+  document.getElementById('modal-header-title').textContent = c.title;
+
+  document.getElementById('m-title').value  = c.title;
+  document.getElementById('m-type').value   = c.type;
+  document.getElementById('m-module').value = c.module || '';
+  document.getElementById('m-desc').value   = c.description;
+  document.getElementById('m-url').value       = c.url;
+  document.getElementById('m-url-label').value = c.urlLabel;
+  syncUrlLink();
+
+  updateDescPreview();
+  document.getElementById('modal-overlay').classList.add('open');
+  document.getElementById('m-title').focus();
+}
+
+function syncUrlLink() {
+  const val = document.getElementById('m-url').value.trim();
+  const link = document.getElementById('m-url-open');
+  if (val) {
+    link.href = val;
+    link.style.display = 'block';
+  } else {
+    link.style.display = 'none';
+  }
+}
+
+function saveModal() {
+  if (!modalCardId) return;
+  const c = cards[modalCardId];
+  c.title       = document.getElementById('m-title').value.trim() || c.title;
+  c.type        = document.getElementById('m-type').value;
+  c.module      = document.getElementById('m-module').value;
+  c.description = document.getElementById('m-desc').value.trim();
+  c.url         = document.getElementById('m-url').value.trim();
+  c.urlLabel    = document.getElementById('m-url-label').value.trim();
+
+  const containerId = findContainer(modalCardId);
+  if (containerId) renderContainer(containerId);
+  saveState();
+  closeModal();
+}
+
+function saveModalAndNew() {
+  if (!modalCardId) return;
+  const prevId = modalCardId;
+  const type = document.getElementById('m-type').value;
+  const module = document.getElementById('m-module').value;
+  const containerId = findContainer(prevId);
+  saveModal();
+  const newId = mk('', type, module, '', '', '');
+  if (containerId && containers[containerId]) {
+    const idx = containers[containerId].indexOf(prevId);
+    containers[containerId].splice(idx < 0 ? containers[containerId].length : idx + 1, 0, newId);
+    renderContainer(containerId);
+  } else {
+    put(newId, 'palette');
+    renderContainer('palette');
+  }
+  saveState();
+  openModal(newId);
+}
+
+function addCardToCell(cid) {
+  const newId = mk('', 'lecture', '', '', '', '');
+  if (!containers[cid]) containers[cid] = [];
+  containers[cid].push(newId);
+  renderContainer(cid);
+  saveState();
+  openModal(newId);
+}
+
+function closeModal() {
+  document.getElementById('modal-overlay').classList.remove('open');
+  modalCardId = null;
+}
+
+function overlayClick(e) {
+  if (e.target === document.getElementById('modal-overlay')) closeModal();
+}
+
+function openHelp()  { document.getElementById('help-overlay').classList.add('open'); }
+function closeHelp() { document.getElementById('help-overlay').classList.remove('open'); }
+function helpOverlayClick(e) { if (e.target === document.getElementById('help-overlay')) closeHelp(); }
+
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeModal(); closeHelp(); } });
+
+// ── Bin ───────────────────────────────────────────────────────────────────────
+
+function emptyBin() {
+  for (const id of containers.bin) delete cards[id];
+  containers.bin = [];
+  renderContainer('bin');
+  saveState();
+}
+
+// ── Export ────────────────────────────────────────────────────────────────────
+
+function cardHTMLStr(id) {
+  const c = cards[id];
+  const cfg = TYPES[c.type] || TYPES.lecture;
+  let html = `<div style="border-left:4px solid ${cfg.color};padding:4px 7px;margin:2px 0;background:#fff;font-size:12px;font-family:sans-serif;">`;
+  html += `<strong>${c.title}</strong>${c.module ? ` <span style="font-size:10px;color:#999;background:#f0f0f0;padding:1px 4px;border-radius:2px;">${c.module}</span>` : ''}`;
+  if (c.description) html += `<div style="color:#444;font-size:11px;margin-top:3px;">${renderMarkdown(c.description)}</div>`;
+  if (c.url)         html += `<br><a href="${c.url}" style="font-size:11px;color:#2B7EC1;">${c.urlLabel || c.url}</a>`;
+  html += `</div>`;
+  return html;
+}
+
+function cellHTMLStr(id) {
+  return (containers[id] || []).map(cardHTMLStr).join('');
+}
+
+function exportHTML() {
+  const dayHeaders = MEETING_DAYS.map(d => `<th>${DAY_LABELS[d]}</th>`).join('');
+  let out = `<!DOCTYPE html>
+<html><head><meta charset="UTF-8"><title>{{ course.code }} Schedule</title>
+<style>
+body{font-family:sans-serif;font-size:13px;margin:24px;}
+h2{margin-bottom:14px;color:#1a3a5c;}
+table{border-collapse:collapse;width:100%;}
+th{background:#1a3a5c;color:white;padding:8px 10px;text-align:left;font-size:11px;}
+td{border:1px solid #ccc;padding:5px;vertical-align:top;min-width:140px;}
+.wk{background:#f0f2f5;font-weight:600;font-size:11px;white-space:nowrap;}
+.rc{background:#fffbf0;text-align:center;color:#aaa;font-style:italic;padding:10px;}
+</style></head><body>
+<h2>{{ course.code }}: {{ course.title }} — Course Schedule, {{ course.semester }}</h2>
+<table>
+<tr><th>Week</th>${dayHeaders}</tr>\n`;
+
+  for (const w of WEEKS) {
+    if (w.recess) {
+      out += `<tr><td class="wk">${w.label}</td><td colspan="${MEETING_DAYS.length}" class="rc">${w.recessLabel || 'No Classes'}</td></tr>\n`;
+    } else {
+      const cols = MEETING_DAYS.map(d => `  <td>${w[d] ? cellHTMLStr(`${w.id}-${d}`) : ''}</td>`).join('\n');
+      out += `<tr>\n  <td class="wk">${w.label}</td>\n${cols}\n</tr>\n`;
+    }
+  }
+  out += '</table></body></html>';
+  download(out, '{{ course.id }}-schedule.html', 'text/html');
+}
+
+function exportJSON() {
+  download(JSON.stringify({ version: 1, cards, containers, nextId }, null, 2),
+    '{{ course.id }}-schedule.json', 'application/json');
+}
+
+function download(content, filename, mime) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([content], { type: mime }));
+  a.download = filename;
+  a.click();
+}
+
+// ── CSV import ────────────────────────────────────────────────────────────────
+
+function triggerImportCSV() { document.getElementById('import-csv-input').click(); }
+
+function importFromCSV(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = evt => {
+    const rows = parseCSV(evt.target.result);
+    const existingUrls   = new Set(Object.values(cards).map(c => c.url.trim()).filter(Boolean));
+    const existingTitles = new Set(Object.values(cards).map(c => c.title.trim().toLowerCase()));
+    let imported = 0, skipped = 0;
+    for (const row of rows) {
+      const title    = (row.title || '').trim();
+      const url      = (row.url || '').trim();
+      if (!title) continue;
+      if (url && existingUrls.has(url))               { skipped++; continue; }
+      if (!url && existingTitles.has(title.toLowerCase())) { skipped++; continue; }
+      const id = mk(
+        title,
+        (row.type || 'lecture').trim(),
+        (row.module || '').trim(),
+        (row.description || '').trim(),
+        url,
+        (row.url_label || row.urlLabel || '').trim()
+      );
+      put(id, 'palette');
+      if (url) existingUrls.add(url);
+      existingTitles.add(title.toLowerCase());
+      imported++;
+    }
+    renderContainer('palette');
+    saveState();
+    alert(`Imported ${imported} card${imported !== 1 ? 's' : ''}` +
+      (skipped ? `, skipped ${skipped} duplicate${skipped !== 1 ? 's' : ''}.` : '.'));
+  };
+  reader.readAsText(file);
+  e.target.value = '';
+}
+
+function parseCSV(text) {
+  const lines = text.split(/\r?\n/);
+  const nonEmpty = lines.filter(l => l.trim());
+  if (nonEmpty.length < 2) return [];
+  const headers = parseCSVRow(nonEmpty[0]).map(h => h.trim().toLowerCase());
+  return nonEmpty.slice(1).map(line => {
+    const vals = parseCSVRow(line);
+    const row = {};
+    headers.forEach((h, i) => { row[h] = vals[i] !== undefined ? vals[i] : ''; });
+    return row;
+  });
+}
+
+function parseCSVRow(line) {
+  const result = [];
+  let cur = '', inQ = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') {
+      if (inQ && line[i + 1] === '"') { cur += '"'; i++; }
+      else inQ = !inQ;
+    } else if (ch === ',' && !inQ) {
+      result.push(cur); cur = '';
+    } else {
+      cur += ch;
+    }
+  }
+  result.push(cur);
+  return result;
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+
+function togglePalette() {
+  document.getElementById('palette').classList.toggle('collapsed');
+}
+
+const DENSITY_MODES = ['expanded', 'condensed', 'synopsis'];
+let densityMode = 'expanded';
+
+function cycleDensity() {
+  const matrix = document.getElementById('matrix-wrap');
+  matrix.classList.remove(densityMode);
+  densityMode = DENSITY_MODES[(DENSITY_MODES.indexOf(densityMode) + 1) % DENSITY_MODES.length];
+  if (densityMode !== 'expanded') matrix.classList.add(densityMode);
+  document.getElementById('density-btn').textContent =
+    densityMode.charAt(0).toUpperCase() + densityMode.slice(1);
+}
+
+function toggleActionsMenu() {
+  document.getElementById('actions-dropdown').classList.toggle('open');
+}
+function closeActionsMenu() {
+  document.getElementById('actions-dropdown').classList.remove('open');
+}
+document.addEventListener('click', e => {
+  if (!document.getElementById('actions-wrap').contains(e.target)) closeActionsMenu();
+});
+
+populateModuleSelects();
+renderLegend();
+renderMatrix();
+renderContainer('palette');
+</script>
+</body>
+</html>
