@@ -5,6 +5,8 @@ config describing your course and academic calendar; `cb` generates a drag-and-d
 HTML course planner. Run a local server to edit with auto-save, then publish a
 read-only view to GitHub Pages.
 
+![Course Builder screenshot](screenshot.png)
+
 ## Installation
 
 ```bash
