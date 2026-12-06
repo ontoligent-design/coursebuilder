@@ -1,4 +1,8 @@
-# `cb` — Course Builder CLI Spec
+# `cb` — Course Builder CLI Spec (Original Design Document)
+
+> **Note:** This is the original design spec written before implementation.
+> It is preserved for reference but is out of date. See `README.md` for
+> current usage, commands, and file conventions.
 
 ## Overview
 

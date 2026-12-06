@@ -60,6 +60,19 @@ body {
   font-size: 10px; color: #90e0a0;
   opacity: 0; transition: opacity 0.4s;
 }
+#gh-wrap { position: relative; flex-shrink: 0; }
+#gh-popover {
+  display: none; position: absolute; top: calc(100% + 7px); right: 0;
+  background: white; border: 1px solid #d0d4da; border-radius: 6px;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.14); z-index: 100;
+  padding: 14px; min-width: 300px; color: #222;
+}
+#gh-popover.open { display: block; }
+#gh-popover label { display: block; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; margin-bottom: 5px; }
+#gh-popover input { width: 100%; padding: 5px 8px; border: 1px solid #ccc; border-radius: 4px; font-size: 12px; font-family: monospace; margin-bottom: 6px; }
+#gh-repo-info { font-size: 11px; color: #888; margin-bottom: 10px; }
+#gh-actions { display: flex; gap: 6px; }
+#gh-actions button { flex: 1; }
 #header .sep { width: 1px; height: 16px; background: rgba(255,255,255,0.2); }
 
 /* ── Body layout ── */
@@ -475,7 +488,7 @@ table#schedule th {
     <span class="sub">{{ course.code }} · {{ course.title }} · {{ course.semester }}</span>
   </div>
   <div class="spacer"></div>
-  <span id="save-status">✓ Saved</span>
+  <span id="save-status"></span>
   <button id="density-btn" onclick="cycleDensity()" title="Cycle view density">Expanded</button>
   <button onclick="openHelp()" title="Help" style="font-weight:700; padding:5px 9px;">?</button>
   <div id="actions-wrap">
@@ -489,6 +502,22 @@ table#schedule th {
       <button class="menu-danger" onclick="resetState()">Reset</button>
     </div>
   </div>
+{% if github_owner %}
+  <div class="sep"></div>
+  <div id="gh-wrap">
+    <button id="gh-btn" onclick="toggleGHPopover()" title="GitHub sync">🔒</button>
+    <div id="gh-popover">
+      <label>GitHub Personal Access Token</label>
+      <input id="gh-token-input" type="password" placeholder="github_pat_…" />
+      <div id="gh-repo-info"></div>
+      <div id="gh-actions">
+        <button onclick="saveGHToken()">Connect</button>
+        <button onclick="clearGHToken()" style="color:#c0392b;">Disconnect</button>
+        <button onclick="closeGHPopover()">Cancel</button>
+      </div>
+    </div>
+  </div>
+{% endif %}
   <input type="file" id="import-csv-input" accept=".csv,.txt" style="display:none" onchange="importFromCSV(event)">
   <input type="file" id="load-file-input" accept=".json" style="display:none" onchange="loadFromFile(event)">
 </div>
@@ -601,8 +630,9 @@ table#schedule th {
       </ul>
       <h3>Saving &amp; Importing</h3>
       <ul>
-        <li>State auto-saves to <strong>localStorage</strong> after every change — reloading the tab restores your work.</li>
-        <li>Use <strong>Save JSON</strong> for a portable backup file; <strong>Load JSON</strong> to restore it.</li>
+        <li>If GitHub sync is configured (🔗 in the header), every change auto-commits to your repo within 2 seconds. State loads from GitHub on every page open — any browser, any device.</li>
+        <li>Without GitHub sync, state saves to <strong>localStorage</strong> only — clearing your browser data will erase it.</li>
+        <li>Use <strong>Save JSON</strong> for a portable backup; <strong>Load JSON</strong> to restore. When GitHub sync is active, loading a JSON also pushes it to GitHub.</li>
         <li><strong>Import Cards (CSV)</strong> adds cards to the palette. Expected columns: <code>title, type, module, description, url, url_label</code>. Duplicates are skipped.</li>
         <li><strong>Export HTML</strong> saves the schedule as a standalone HTML table.</li>
       </ul>
@@ -675,7 +705,14 @@ const DAY_LABELS = {
   mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday'
 };
 
-const STORAGE_KEY = '{{ storage_key }}';
+const STORAGE_KEY  = '{{ storage_key }}';
+const GH_OWNER     = '{{ github_owner }}';
+const GH_REPO      = '{{ github_repo }}';
+const GH_BRANCH    = '{{ github_branch }}';
+const GH_PATH      = '{{ github_json_path }}';
+const GH_ENABLED   = !!(GH_OWNER && GH_REPO && GH_PATH);
+const PAT_KEY      = 'cb-gh-pat';
+const SERVED       = location.protocol.startsWith('http');
 
 const MODULES = {{ modules_json }};
 
@@ -723,6 +760,10 @@ function descPlain(text) {
     .replace(/\n+/g, ' ').trim();
 }
 
+function getState() {
+  return { version: 1, cards, containers, cellLabels, cellNotes, weekNotes, modules, nextId };
+}
+
 function put(id, container) { containers[container].push(id); }
 
 function findContainer(cardId) {
@@ -734,13 +775,38 @@ function findContainer(cardId) {
 
 // ── Persistence ───────────────────────────────────────────────────────────────
 
-function saveState() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify({ version: 1, cards, containers, cellLabels, cellNotes, weekNotes, modules, nextId }));
+function showSaveStatus(msg) {
   const el = document.getElementById('save-status');
-  if (el) {
-    el.style.opacity = '0.9';
-    clearTimeout(el._t);
-    el._t = setTimeout(() => { el.style.opacity = '0'; }, 2000);
+  if (!el) return;
+  el.textContent = msg;
+  el.style.opacity = '0.9';
+  clearTimeout(el._t);
+  el._t = setTimeout(() => { el.style.opacity = '0'; }, 2000);
+}
+
+let _ghSaveTimer     = null;
+let _serverSaveTimer = null;
+
+function saveState() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(getState()));
+  if (SERVED) {
+    clearTimeout(_serverSaveTimer);
+    _serverSaveTimer = setTimeout(async () => {
+      try {
+        const r = await fetch('/state', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(getState()),
+        });
+        showSaveStatus(r.ok ? '✓ Saved' : '⚠ Save error');
+      } catch { showSaveStatus('⚠ Save error'); }
+    }, 500);
+  } else if (GH_ENABLED && ghToken()) {
+    showSaveStatus('↑ GitHub…');
+    clearTimeout(_ghSaveTimer);
+    _ghSaveTimer = setTimeout(ghSave, 2000);
+  } else {
+    showSaveStatus('✓ Saved');
   }
 }
 
@@ -761,6 +827,89 @@ function loadState() {
     return true;
   } catch(e) { return false; }
 }
+
+// ── GitHub sync ───────────────────────────────────────────────────────────────
+
+function ghToken() { return localStorage.getItem(PAT_KEY) || ''; }
+
+let _ghSha = null;
+
+async function ghLoad() {
+  if (!GH_ENABLED || !ghToken()) return false;
+  try {
+    const r = await fetch(
+      `https://api.github.com/repos/${GH_OWNER}/${GH_REPO}/contents/${GH_PATH}?ref=${GH_BRANCH}`,
+      { headers: { 'Authorization': `token ${ghToken()}`, 'Accept': 'application/vnd.github.v3+json' } }
+    );
+    if (!r.ok) return false;
+    const data = await r.json();
+    _ghSha = data.sha;
+    const s = JSON.parse(atob(data.content.replace(/\s/g, '')));
+    if (!s.cards || !s.containers) return false;
+    cards      = s.cards;
+    containers = s.containers;
+    cellLabels = s.cellLabels || {};
+    cellNotes  = s.cellNotes  || {};
+    weekNotes  = s.weekNotes  || {};
+    modules    = s.modules    || [...MODULES];
+    nextId     = s.nextId     || 1;
+    migrateCards();
+    return true;
+  } catch { return false; }
+}
+
+async function ghSave() {
+  if (!GH_ENABLED || !ghToken()) return;
+  const content = btoa(unescape(encodeURIComponent(JSON.stringify(getState(), null, 2))));
+  const body = { message: `Save ${GH_PATH}`, content, branch: GH_BRANCH };
+  if (_ghSha) body.sha = _ghSha;
+  try {
+    const r = await fetch(
+      `https://api.github.com/repos/${GH_OWNER}/${GH_REPO}/contents/${GH_PATH}`,
+      { method: 'PUT', headers: { 'Authorization': `token ${ghToken()}`, 'Content-Type': 'application/json', 'Accept': 'application/vnd.github.v3+json' }, body: JSON.stringify(body) }
+    );
+    if (r.ok) {
+      const data = await r.json();
+      _ghSha = data.content.sha;
+      showSaveStatus('✓ GitHub');
+    } else {
+      showSaveStatus('⚠ GitHub error');
+    }
+  } catch { showSaveStatus('⚠ GitHub error'); }
+}
+
+function updateGHStatus() {
+  const btn = document.getElementById('gh-btn');
+  if (!btn) return;
+  btn.textContent = ghToken() ? '🔗' : '🔒';
+  btn.title = ghToken() ? `GitHub connected — ${GH_OWNER}/${GH_REPO}` : 'GitHub: no token — click to connect';
+}
+
+function toggleGHPopover() {
+  const pop = document.getElementById('gh-popover');
+  pop.classList.toggle('open');
+  if (pop.classList.contains('open')) {
+    document.getElementById('gh-token-input').value = ghToken();
+    document.getElementById('gh-repo-info').textContent = `${GH_OWNER}/${GH_REPO} · ${GH_PATH}`;
+  }
+}
+function closeGHPopover() { document.getElementById('gh-popover').classList.remove('open'); }
+function saveGHToken() {
+  const t = document.getElementById('gh-token-input').value.trim();
+  if (t) localStorage.setItem(PAT_KEY, t); else localStorage.removeItem(PAT_KEY);
+  closeGHPopover();
+  updateGHStatus();
+  if (t) ghSave();
+}
+function clearGHToken() {
+  localStorage.removeItem(PAT_KEY);
+  closeGHPopover();
+  updateGHStatus();
+}
+document.addEventListener('click', e => {
+  const wrap = document.getElementById('gh-wrap');
+  if (wrap && !wrap.contains(e.target)) closeGHPopover();
+});
 
 function applyState(data) {
   if (!data.cards || !data.containers) { alert('Unrecognised file format.'); return; }
@@ -794,9 +943,11 @@ function loadFromFile(e) {
 }
 
 function resetState() {
-  if (confirm('Reset to the default schedule? All changes will be lost.')) {
-    localStorage.removeItem(STORAGE_KEY);
-    location.reload();
+  const msg = GH_ENABLED && ghToken()
+    ? 'Reset to the initial schedule? This will overwrite your GitHub state too.'
+    : 'Reset to the initial schedule? All changes will be lost.';
+  if (confirm(msg)) {
+    applyState(INITIAL_STATE);
   }
 }
 
@@ -850,11 +1001,45 @@ function saveModules() {
 
 // ── Initial data ──────────────────────────────────────────────────────────────
 
-if (!loadState()) {
-  const _seed = {{ initial_state_json }};
-  cards = _seed.cards;
-  containers = _seed.containers;
-  nextId = _seed.nextId;
+const INITIAL_STATE = {{ initial_state_json }};
+
+async function initApp() {
+  let loaded = false;
+  if (SERVED) {
+    try {
+      const r = await fetch('/state');
+      if (r.ok) {
+        const data = await r.json();
+        if (data.cards && data.containers) {
+          cards      = data.cards;
+          containers = data.containers;
+          cellLabels = data.cellLabels || {};
+          cellNotes  = data.cellNotes  || {};
+          weekNotes  = data.weekNotes  || {};
+          modules    = data.modules    || [...MODULES];
+          nextId     = data.nextId     || 1;
+          migrateCards();
+          loaded = true;
+        }
+      }
+    } catch {}
+  }
+  if (!loaded) {
+    const fromGH = GH_ENABLED && ghToken() && await ghLoad();
+    if (!fromGH && !loadState()) {
+      cards      = INITIAL_STATE.cards;
+      containers = INITIAL_STATE.containers;
+      cellLabels = INITIAL_STATE.cellLabels || {};
+      cellNotes  = INITIAL_STATE.cellNotes  || {};
+      weekNotes  = INITIAL_STATE.weekNotes  || {};
+      nextId     = INITIAL_STATE.nextId;
+    }
+  }
+  populateModuleSelects();
+  renderLegend();
+  renderMatrix();
+  renderContainer('palette');
+  updateGHStatus();
 }
 
 // ── Render: Legend ────────────────────────────────────────────────────────────
@@ -879,14 +1064,13 @@ function cardEl(id) {
   div.dataset.cardId = id;
   div.dataset.type = c.type;
   div.draggable = true;
-  const dp = descPlain(c.description);
   div.innerHTML = `
     <div class="card-header">
       <span class="card-badge ${cfg.bg}">${cfg.short}</span>
       <span class="card-title">${c.title}</span>
       ${c.module ? `<span class="card-module">${c.module}</span>` : ''}
     </div>
-    ${dp  ? `<div class="card-desc">${dp}</div>` : ''}
+    ${c.description ? `<div class="card-desc">${renderMarkdown(c.description)}</div>` : ''}
     ${c.url ? `<div class="card-url">↗ ${c.urlLabel || 'link'}</div>` : ''}`;
   div.addEventListener('dragstart',  onDragStart);
   div.addEventListener('dragend',    onDragEnd);
@@ -1403,8 +1587,7 @@ td{border:1px solid #ccc;padding:5px;vertical-align:top;min-width:140px;}
 }
 
 function exportJSON() {
-  download(JSON.stringify({ version: 1, cards, containers, nextId }, null, 2),
-    '{{ course.id }}-schedule.json', 'application/json');
+  download(JSON.stringify(getState(), null, 2), 'cb-state.json', 'application/json');
 }
 
 function download(content, filename, mime) {
@@ -1514,10 +1697,7 @@ document.addEventListener('click', e => {
   if (!document.getElementById('actions-wrap').contains(e.target)) closeActionsMenu();
 });
 
-populateModuleSelects();
-renderLegend();
-renderMatrix();
-renderContainer('palette');
+initApp();
 </script>
 </body>
 </html>

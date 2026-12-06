@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Course Builder — {{ course.code }} {{ course.semester }}</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-size: 13px;
+  background: #eef0f3;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* ── Header ── */
+#header {
+  background: #1a3a5c;
+  color: white;
+  padding: 9px 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+#header-title { display: flex; flex-direction: column; min-width: 0; flex-shrink: 1; overflow: hidden; }
+#header h1 { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#header .sub { font-size: 11px; opacity: 0.6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#header .spacer { flex: 1; min-width: 8px; }
+#header button {
+  background: rgba(255,255,255,0.15);
+  border: 1px solid rgba(255,255,255,0.3);
+  color: white; padding: 5px 11px; border-radius: 4px;
+  cursor: pointer; font-size: 11px; flex-shrink: 0; white-space: nowrap;
+}
+#header button:hover { background: rgba(255,255,255,0.28); }
+#actions-wrap { position: relative; flex-shrink: 0; }
+#actions-btn { font-size: 15px; padding: 3px 10px; letter-spacing: 1px; }
+#actions-dropdown {
+  display: none; position: absolute; top: calc(100% + 7px); right: 0;
+  background: white; border: 1px solid #d0d4da; border-radius: 6px;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.14); min-width: 160px; z-index: 100;
+  overflow: hidden;
+}
+#actions-dropdown.open { display: block; }
+#actions-dropdown button {
+  display: block; width: 100%; text-align: left;
+  background: none; border: none; border-radius: 0;
+  color: #222; padding: 8px 14px; font-size: 12px;
+  cursor: pointer; white-space: nowrap;
+}
+#actions-dropdown button:hover { background: #f0f4f8; color: #111; }
+#header .sep { width: 1px; height: 16px; background: rgba(255,255,255,0.2); }
+#readonly-badge {
+  font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px;
+  background: rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.3);
+  padding: 3px 7px; border-radius: 3px; color: rgba(255,255,255,0.7); flex-shrink: 0;
+}
+
+/* ── Body layout ── */
+#body { display: flex; flex: 1; overflow: hidden; }
+
+/* ── Palette ── */
+#palette {
+  width: 255px;
+  flex-shrink: 0;
+  background: white;
+  border-right: 1px solid #d0d4da;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  transition: width 0.18s ease;
+}
+#palette.collapsed { width: 40px; }
+#palette.collapsed > *:not(#palette-top) { display: none; }
+#palette.collapsed #palette-top { padding: 8px 6px; justify-content: center; }
+#palette.collapsed #palette-top > *:not(#palette-toggle-btn) { display: none; }
+#palette-toggle-btn {
+  background: none; border: 1px solid transparent; color: #aaa;
+  padding: 3px; border-radius: 4px; cursor: pointer; flex-shrink: 0; line-height: 0;
+}
+#palette-toggle-btn:hover { background: #f0f2f5; border-color: #d0d4da; color: #555; }
+#palette-top {
+  padding: 8px 10px;
+  border-bottom: 1px solid #e8eaed;
+  flex-shrink: 0;
+  display: flex; align-items: center; gap: 7px;
+}
+#palette-top h2 {
+  font-size: 10px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: 0.9px;
+  color: #888; flex: 1;
+}
+
+/* ── Legend ── */
+#legend {
+  padding: 7px 11px; border-bottom: 1px solid #e8eaed;
+  display: flex; flex-wrap: wrap; gap: 5px 10px; flex-shrink: 0;
+}
+.legend-item { display: flex; align-items: center; gap: 4px; font-size: 10px; color: #666; }
+.legend-swatch { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+
+/* ── Modules section ── */
+#modules-section {
+  padding: 6px 11px 7px; border-bottom: 1px solid #e8eaed; flex-shrink: 0;
+}
+#modules-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.mod-chip {
+  font-size: 9px; font-weight: 600; color: #777;
+  background: #f0f0f0; padding: 2px 5px; border-radius: 2px;
+}
+
+/* ── Palette card list ── */
+#palette-cards { flex: 1; overflow-y: auto; padding: 7px; min-height: 40px; }
+
+/* ── Matrix ── */
+#matrix-wrap { flex: 1; overflow: auto; padding: 12px; }
+table#schedule { border-collapse: collapse; min-width: 640px; width: 100%; table-layout: fixed; }
+table#schedule th:first-child { width: 92px; }
+table#schedule th:not(:first-child) { width: calc((100% - 92px) / {{ meeting_days | length }}); }
+table#schedule th {
+  background: #1a3a5c; color: white;
+  padding: 7px 10px; font-size: 11px; font-weight: 600;
+  text-transform: uppercase; letter-spacing: 0.5px; white-space: nowrap;
+}
+.week-label {
+  background: #f0f2f5; padding: 6px 10px;
+  font-size: 11px; font-weight: 600; color: #555;
+  white-space: nowrap; vertical-align: top;
+  border: 1px solid #d0d4da; width: 92px;
+}
+.week-code {
+  font-size: 12px; font-weight: 700; color: #444;
+  letter-spacing: 0.03em; margin-bottom: 2px;
+}
+.week-note {
+  font-size: 10px; color: #888; font-weight: 400;
+  margin-top: 4px; line-height: 1.3; white-space: normal;
+}
+.cell {
+  border: 1px solid #d0d4da; vertical-align: top;
+  padding: 4px; min-height: 58px;
+  background: white;
+}
+.cell.no-class { background: #f7f8fa; }
+.cell-header {
+  display: flex; align-items: baseline; gap: 5px;
+  margin-bottom: 4px; min-height: 16px;
+}
+.cell-date { font-size: 9px; color: #bbb; font-weight: 500; flex-shrink: 0; }
+.cell-pipe { font-size: 9px; color: #ddd; flex-shrink: 0; }
+.cell-label {
+  font-size: 11px; font-weight: 600; color: #444;
+  flex: 1; min-width: 0;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.cell-label:empty::after { content: '—'; color: #ccc; font-weight: 400; }
+.cell-cards { min-height: 20px; }
+.recess-cell {
+  background: #fffbf0; text-align: center; padding: 10px;
+  font-size: 11px; font-style: italic; color: #aaa;
+  border: 1px solid #d0d4da;
+}
+
+/* ── Cards ── */
+.card {
+  background: white; border-left: 4px solid #ccc;
+  border-radius: 3px; padding: 5px 7px; margin-bottom: 4px;
+  cursor: default; box-shadow: 0 1px 2px rgba(0,0,0,0.08);
+  user-select: none;
+}
+.card:last-child { margin-bottom: 0; }
+
+/* ── Cell annotation ── */
+.cell-annotation {
+  font-size: 11px; color: #555; line-height: 1.45;
+  margin-bottom: 4px; min-height: 4px;
+}
+
+/* ── Density modes ── */
+#matrix-wrap.condensed .card-desc   { display: none; }
+#matrix-wrap.condensed .card-module { display: none; }
+#matrix-wrap.condensed .card-url    { display: none; }
+#matrix-wrap.condensed .card        { padding: 3px 6px; }
+#matrix-wrap.synopsis .cell-cards   { display: none; }
+#matrix-wrap.synopsis .cell-annotation { font-size: 12px; color: #333; min-height: 48px; }
+.card-header { display: flex; align-items: baseline; gap: 5px; }
+.card-badge {
+  font-size: 9px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: 0.4px;
+  padding: 1px 4px; border-radius: 2px;
+  color: white; flex-shrink: 0;
+}
+.card-title { font-size: 12px; font-weight: 600; color: #1a1a1a; line-height: 1.3; flex: 1; min-width: 0; }
+.card-module {
+  font-size: 9px; font-weight: 600; color: #999;
+  background: #f0f0f0; padding: 1px 4px; border-radius: 2px;
+  flex-shrink: 0; margin-left: auto;
+}
+.card-desc {
+  font-size: 11px; color: #666; margin-top: 2px; line-height: 1.35;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.card-url {
+  font-size: 10px; color: #2B7EC1; margin-top: 3px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+.card[data-type="lecture"]  { border-left-color: #2B7EC1; }
+.card[data-type="lab"]      { border-left-color: #3A9B5C; }
+.card[data-type="activity"] { border-left-color: #D4921A; }
+.card[data-type="homework"] { border-left-color: #D45B4A; }
+.card[data-type="quiz"]     { border-left-color: #7B52AE; }
+.card[data-type="project"]  { border-left-color: #0F9B9B; }
+.card[data-type="reading"]  { border-left-color: #9B6240; }
+.card[data-type="note"]     { border-left-color: #888ea8; }
+
+.bg-lecture  { background: #2B7EC1; }
+.bg-lab      { background: #3A9B5C; }
+.bg-activity { background: #D4921A; }
+.bg-homework { background: #D45B4A; }
+.bg-quiz     { background: #7B52AE; }
+.bg-project  { background: #0F9B9B; }
+.bg-reading  { background: #9B6240; }
+.bg-note     { background: #888ea8; }
+
+/* ── Help modal ── */
+#help-overlay {
+  display: none; position: fixed; inset: 0;
+  background: rgba(0,0,0,0.45); z-index: 300;
+  align-items: center; justify-content: center;
+}
+#help-overlay.open { display: flex; }
+#help-box {
+  background: white; border-radius: 8px;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.22);
+  width: 520px; max-width: 95vw; max-height: 85vh;
+  display: flex; flex-direction: column; overflow: hidden;
+}
+#help-box h2 {
+  font-size: 14px; font-weight: 700; padding: 14px 18px 12px;
+  border-bottom: 1px solid #e8eaed; display: flex;
+  align-items: center; justify-content: space-between;
+}
+#help-close {
+  background: none; border: none; font-size: 16px;
+  color: #999; cursor: pointer; padding: 2px 6px; border-radius: 3px;
+}
+#help-close:hover { background: #f0f0f0; color: #333; }
+#help-body { padding: 14px 18px; overflow-y: auto; font-size: 12px; line-height: 1.6; color: #333; }
+#help-body h3 { font-size: 11px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: 0.7px; color: #888; margin: 14px 0 5px; }
+#help-body h3:first-child { margin-top: 0; }
+#help-body ul { margin: 0 0 4px 16px; padding: 0; }
+#help-body li { margin-bottom: 3px; }
+#help-body code {
+  font-family: monospace; font-size: 11px;
+  background: #f0f0f0; padding: 1px 4px; border-radius: 2px;
+}
+</style>
+</head>
+<body>
+
+<div id="header">
+  <div id="header-title">
+    <h1>Course Builder</h1>
+    <span class="sub">{{ course.code }} · {{ course.title }} · {{ course.semester }}</span>
+  </div>
+  <div class="spacer"></div>
+  <span id="readonly-badge">Read Only</span>
+  <button id="density-btn" onclick="cycleDensity()" title="Cycle view density">Expanded</button>
+  <button onclick="openHelp()" title="Help" style="font-weight:700; padding:5px 9px;">?</button>
+  <div id="actions-wrap">
+    <button id="actions-btn" onclick="toggleActionsMenu()" title="Actions">⋯</button>
+    <div id="actions-dropdown">
+      <button onclick="exportHTML(); closeActionsMenu()">Export HTML</button>
+      <button onclick="exportJSON(); closeActionsMenu()">Save JSON</button>
+    </div>
+  </div>
+</div>
+
+<div id="body">
+  <div id="palette">
+    <div id="palette-top">
+      <button id="palette-toggle-btn" onclick="togglePalette()" title="Toggle panel"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="1.5" y="1.5" width="13" height="13" rx="2.5" stroke="currentColor" stroke-width="1.5"/><line x1="5.5" y1="1.5" x2="5.5" y2="14.5" stroke="currentColor" stroke-width="1.5"/></svg></button>
+      <h2>Card Library</h2>
+    </div>
+
+    <div id="legend"></div>
+
+    <div id="modules-section">
+      <div id="modules-chips"></div>
+    </div>
+
+    <div id="palette-cards"></div>
+  </div>
+
+  <div id="matrix-wrap">
+    <table id="schedule">
+      <thead>
+        <tr>
+          <th>Week</th>
+          {% for label in day_labels %}<th>{{ label }}</th>{% endfor %}
+        </tr>
+      </thead>
+      <tbody id="sched-body"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Help modal -->
+<div id="help-overlay" onclick="helpOverlayClick(event)">
+  <div id="help-box">
+    <h2>Course Builder — Published View <button id="help-close" onclick="closeHelp()">✕</button></h2>
+    <div id="help-body">
+      <h3>This is a read-only view</h3>
+      <ul>
+        <li>Cards and schedule are display-only. No editing is possible here.</li>
+        <li>To make changes, open the course builder HTML file locally.</li>
+      </ul>
+      <h3>Views</h3>
+      <ul>
+        <li><strong>Expanded</strong> — full card detail (default).</li>
+        <li><strong>Condensed</strong> — type badge and title only.</li>
+        <li><strong>Synopsis</strong> — annotations only; cards hidden.</li>
+        <li>Click the <strong>Expanded / Condensed / Synopsis</strong> button to cycle.</li>
+        <li>Collapse the left panel with the <strong>sidebar icon</strong>.</li>
+      </ul>
+      <h3>Exporting</h3>
+      <ul>
+        <li><strong>Export HTML</strong> — saves the schedule as a standalone HTML table.</li>
+        <li><strong>Save JSON</strong> — saves the full course state as a JSON file.</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── Config ────────────────────────────────────────────────────────────────────
+
+const TYPES = {
+  lecture:  { short: 'Lec',  bg: 'bg-lecture',  color: '#2B7EC1' },
+  lab:      { short: 'Lab',  bg: 'bg-lab',      color: '#3A9B5C' },
+  activity: { short: 'Act',  bg: 'bg-activity', color: '#D4921A' },
+  homework: { short: 'HW',   bg: 'bg-homework', color: '#D45B4A' },
+  quiz:     { short: 'Quiz', bg: 'bg-quiz',     color: '#7B52AE' },
+  project:  { short: 'Proj', bg: 'bg-project',  color: '#0F9B9B' },
+  reading:  { short: 'Read', bg: 'bg-reading',  color: '#9B6240' },
+  note:     { short: 'Note', bg: 'bg-note',     color: '#888ea8' },
+};
+
+const DAY_LABELS = {
+  mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday'
+};
+
+const MODULES      = {{ modules_json }};
+const MEETING_DAYS = {{ meeting_days_json }};
+const WEEKS        = {{ weeks_json }};
+
+// ── State (baked in — no localStorage) ───────────────────────────────────────
+
+const _s         = {{ state_json }};
+let cards        = _s.cards        || {};
+let containers   = _s.containers   || {};
+let modules      = _s.modules      || [...MODULES];
+let nextId       = _s.nextId       || 1;
+const cellLabels = _s.cellLabels   || {};
+const cellNotes  = _s.cellNotes    || {};
+const weekNotes  = _s.weekNotes    || {};
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+
+function descPlain(text) {
+  if (!text) return '';
+  return text
+    .replace(/\*\*(.+?)\*\*/g, '$1').replace(/\*(.+?)\*/g, '$1')
+    .replace(/`(.+?)`/g, '$1').replace(/\[(.+?)\]\(.+?\)/g, '$1')
+    .replace(/^#{1,3}\s+/gm, '').replace(/^\s*[-*]\s+/gm, '')
+    .replace(/\n+/g, ' ').trim();
+}
+
+// ── Render: Legend ────────────────────────────────────────────────────────────
+
+function renderLegend() {
+  document.getElementById('legend').innerHTML =
+    Object.entries(TYPES).map(([t, cfg]) =>
+      `<div class="legend-item">
+        <div class="legend-swatch" style="background:${cfg.color}"></div>
+        <span>${cfg.short}</span>
+      </div>`
+    ).join('');
+}
+
+// ── Render: Module chips ──────────────────────────────────────────────────────
+
+function renderModuleChips() {
+  document.getElementById('modules-chips').innerHTML =
+    modules.map(m => `<span class="mod-chip">${m}</span>`).join('');
+}
+
+// ── Render: Card element ──────────────────────────────────────────────────────
+
+function cardEl(id) {
+  const c = cards[id];
+  const cfg = TYPES[c.type] || TYPES.lecture;
+  const div = document.createElement('div');
+  div.className = 'card';
+  div.dataset.cardId = id;
+  div.dataset.type = c.type;
+  const dp = descPlain(c.description);
+  div.innerHTML = `
+    <div class="card-header">
+      <span class="card-badge ${cfg.bg}">${cfg.short}</span>
+      <span class="card-title">${c.title}</span>
+      ${c.module ? `<span class="card-module">${c.module}</span>` : ''}
+    </div>
+    ${dp  ? `<div class="card-desc">${dp}</div>` : ''}
+    ${c.url ? `<div class="card-url">↗ ${c.urlLabel || 'link'}</div>` : ''}`;
+  return div;
+}
+
+// ── Render: Container ─────────────────────────────────────────────────────────
+
+function renderContainer(id) {
+  let el;
+  if (id === 'palette') el = document.getElementById('palette-cards');
+  else el = document.querySelector(`[data-container="${id}"]`);
+  if (!el) return;
+  el.innerHTML = '';
+  for (const cid of containers[id] || []) el.appendChild(cardEl(cid));
+}
+
+// ── Render: Matrix ────────────────────────────────────────────────────────────
+
+function renderMatrix() {
+  const tbody = document.getElementById('sched-body');
+  tbody.innerHTML = '';
+  for (const w of WEEKS) {
+    const tr = document.createElement('tr');
+    const th = document.createElement('td');
+    th.className = 'week-label';
+
+    const wCode = document.createElement('div');
+    wCode.className = 'week-code';
+    wCode.textContent = w.id.toUpperCase();
+    th.appendChild(wCode);
+
+    const wLabelText = document.createElement('div');
+    wLabelText.textContent = w.label;
+    th.appendChild(wLabelText);
+
+    if (weekNotes[w.id]) {
+      const wNoteDiv = document.createElement('div');
+      wNoteDiv.className = 'week-note';
+      wNoteDiv.textContent = weekNotes[w.id];
+      th.appendChild(wNoteDiv);
+    }
+
+    tr.appendChild(th);
+
+    if (w.recess) {
+      const td = document.createElement('td');
+      td.className = 'recess-cell';
+      td.colSpan = MEETING_DAYS.length;
+      td.textContent = w.recessLabel || 'No Classes';
+      tr.appendChild(td);
+    } else {
+      for (const col of MEETING_DAYS) {
+        const td = document.createElement('td');
+        if (!w[col]) {
+          td.className = 'cell no-class';
+        } else {
+          const cid = `${w.id}-${col}`;
+          td.className = 'cell';
+
+          const header = document.createElement('div');
+          header.className = 'cell-header';
+
+          const dateSpan = document.createElement('span');
+          dateSpan.className = 'cell-date';
+          dateSpan.textContent = w[col];
+          header.appendChild(dateSpan);
+
+          const pipe = document.createElement('span');
+          pipe.className = 'cell-pipe';
+          pipe.textContent = '|';
+          header.appendChild(pipe);
+
+          const labelSpan = document.createElement('span');
+          labelSpan.className = 'cell-label';
+          labelSpan.textContent = cellLabels[cid] || '';
+          header.appendChild(labelSpan);
+
+          td.appendChild(header);
+
+          if (cellNotes[cid]) {
+            const noteDiv = document.createElement('div');
+            noteDiv.className = 'cell-annotation';
+            noteDiv.textContent = cellNotes[cid];
+            td.appendChild(noteDiv);
+          }
+
+          const cardsDiv = document.createElement('div');
+          cardsDiv.className = 'cell-cards';
+          cardsDiv.dataset.container = cid;
+          for (const cardId of containers[cid] || []) cardsDiv.appendChild(cardEl(cardId));
+          td.appendChild(cardsDiv);
+        }
+        tr.appendChild(td);
+      }
+    }
+    tbody.appendChild(tr);
+  }
+}
+
+// ── Markdown ──────────────────────────────────────────────────────────────────
+
+function mdInline(t) {
+  return t
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*(.+?)\*/g,     '<em>$1</em>')
+    .replace(/`(.+?)`/g,       '<code>$1</code>')
+    .replace(/\[(.+?)\]\((.+?)\)/g, '<a href="$2" target="_blank">$1</a>');
+}
+
+function renderMarkdown(text) {
+  const esc = s => s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  const lines = text.split('\n');
+  let html = '', inList = false;
+  for (const line of lines) {
+    const hm = line.match(/^(#{1,3})\s+(.+)/);
+    if (hm) {
+      if (inList) { html += '</ul>'; inList = false; }
+      html += `<h${hm[1].length}>${mdInline(esc(hm[2]))}</h${hm[1].length}>`;
+      continue;
+    }
+    const lm = line.match(/^\s*[-*]\s+(.+)/);
+    if (lm) {
+      if (!inList) { html += '<ul>'; inList = true; }
+      html += `<li>${mdInline(esc(lm[1]))}</li>`;
+      continue;
+    }
+    if (inList) { html += '</ul>'; inList = false; }
+    if (!line.trim()) { html += ''; continue; }
+    html += `<p>${mdInline(esc(line))}</p>`;
+  }
+  if (inList) html += '</ul>';
+  return html;
+}
+
+// ── Export ────────────────────────────────────────────────────────────────────
+
+function cardHTMLStr(id) {
+  const c = cards[id];
+  const cfg = TYPES[c.type] || TYPES.lecture;
+  let html = `<div style="border-left:4px solid ${cfg.color};padding:4px 7px;margin:2px 0;background:#fff;font-size:12px;font-family:sans-serif;">`;
+  html += `<strong>${c.title}</strong>${c.module ? ` <span style="font-size:10px;color:#999;background:#f0f0f0;padding:1px 4px;border-radius:2px;">${c.module}</span>` : ''}`;
+  if (c.description) html += `<div style="color:#444;font-size:11px;margin-top:3px;">${renderMarkdown(c.description)}</div>`;
+  if (c.url)         html += `<br><a href="${c.url}" style="font-size:11px;color:#2B7EC1;">${c.urlLabel || c.url}</a>`;
+  html += `</div>`;
+  return html;
+}
+
+function cellHTMLStr(id) {
+  return (containers[id] || []).map(cardHTMLStr).join('');
+}
+
+function exportHTML() {
+  const dayHeaders = MEETING_DAYS.map(d => `<th>${DAY_LABELS[d]}</th>`).join('');
+  let out = `<!DOCTYPE html>
+<html><head><meta charset="UTF-8"><title>{{ course.code }} Schedule</title>
+<style>
+body{font-family:sans-serif;font-size:13px;margin:24px;}
+h2{margin-bottom:14px;color:#1a3a5c;}
+table{border-collapse:collapse;width:100%;}
+th{background:#1a3a5c;color:white;padding:8px 10px;text-align:left;font-size:11px;}
+td{border:1px solid #ccc;padding:5px;vertical-align:top;min-width:140px;}
+.wk{background:#f0f2f5;font-weight:600;font-size:11px;white-space:nowrap;}
+.rc{background:#fffbf0;text-align:center;color:#aaa;font-style:italic;padding:10px;}
+</style></head><body>
+<h2>{{ course.code }}: {{ course.title }} — Course Schedule, {{ course.semester }}</h2>
+<table>
+<tr><th>Week</th>${dayHeaders}</tr>\n`;
+
+  for (const w of WEEKS) {
+    if (w.recess) {
+      out += `<tr><td class="wk">${w.label}</td><td colspan="${MEETING_DAYS.length}" class="rc">${w.recessLabel || 'No Classes'}</td></tr>\n`;
+    } else {
+      const cols = MEETING_DAYS.map(d => `  <td>${w[d] ? cellHTMLStr(`${w.id}-${d}`) : ''}</td>`).join('\n');
+      out += `<tr>\n  <td class="wk">${w.label}</td>\n${cols}\n</tr>\n`;
+    }
+  }
+  out += '</table></body></html>';
+  download(out, '{{ course.id }}-schedule.html', 'text/html');
+}
+
+function exportJSON() {
+  download(
+    JSON.stringify({ version: 1, cards, containers, cellLabels, cellNotes, weekNotes, modules, nextId }, null, 2),
+    'cb-state.json', 'application/json'
+  );
+}
+
+function download(content, filename, mime) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([content], { type: mime }));
+  a.download = filename;
+  a.click();
+}
+
+// ── Help ──────────────────────────────────────────────────────────────────────
+
+function openHelp()  { document.getElementById('help-overlay').classList.add('open'); }
+function closeHelp() { document.getElementById('help-overlay').classList.remove('open'); }
+function helpOverlayClick(e) { if (e.target === document.getElementById('help-overlay')) closeHelp(); }
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeHelp(); });
+
+// ── Palette & density ─────────────────────────────────────────────────────────
+
+function togglePalette() {
+  document.getElementById('palette').classList.toggle('collapsed');
+}
+
+const DENSITY_MODES = ['expanded', 'condensed', 'synopsis'];
+let densityMode = 'expanded';
+
+function cycleDensity() {
+  const matrix = document.getElementById('matrix-wrap');
+  matrix.classList.remove(densityMode);
+  densityMode = DENSITY_MODES[(DENSITY_MODES.indexOf(densityMode) + 1) % DENSITY_MODES.length];
+  if (densityMode !== 'expanded') matrix.classList.add(densityMode);
+  document.getElementById('density-btn').textContent =
+    densityMode.charAt(0).toUpperCase() + densityMode.slice(1);
+}
+
+function toggleActionsMenu() {
+  document.getElementById('actions-dropdown').classList.toggle('open');
+}
+function closeActionsMenu() {
+  document.getElementById('actions-dropdown').classList.remove('open');
+}
+document.addEventListener('click', e => {
+  if (!document.getElementById('actions-wrap').contains(e.target)) closeActionsMenu();
+});
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+
+renderLegend();
+renderModuleChips();
+renderMatrix();
+renderContainer('palette');
+</script>
+</body>
+</html>
