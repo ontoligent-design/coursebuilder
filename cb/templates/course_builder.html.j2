@@ -605,12 +605,11 @@ table#schedule th {
     <div id="modules-section">
       <div class="sec-header" id="modules-header" onclick="toggleSection('modules-section')">
         <span class="sec-chevron">▾</span><span>Modules</span>
-        <span style="flex:1"></span>
-        <button id="modules-edit-btn" onclick="event.stopPropagation();startEditModules()">Edit</button>
       </div>
       <div class="sec-body" id="modules-body">
         <div id="modules-view" style="padding:6px 11px 7px">
           <div id="modules-chips"></div>
+          <button id="modules-edit-btn" onclick="startEditModules()">Edit</button>
         </div>
         <div id="modules-edit" style="display:none;padding:0 11px 7px">
           <textarea id="modules-ta" placeholder="One module per line"></textarea>
