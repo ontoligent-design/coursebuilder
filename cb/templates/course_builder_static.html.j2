@@ -63,59 +63,6 @@ body {
 /* ── Body layout ── */
 #body { display: flex; flex: 1; overflow: hidden; }
 
-/* ── Palette ── */
-#palette {
-  width: 255px;
-  flex-shrink: 0;
-  background: white;
-  border-right: 1px solid #d0d4da;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  transition: width 0.18s ease;
-}
-#palette.collapsed { width: 40px; }
-#palette.collapsed > *:not(#palette-top) { display: none; }
-#palette.collapsed #palette-top { padding: 8px 6px; justify-content: center; }
-#palette.collapsed #palette-top > *:not(#palette-toggle-btn) { display: none; }
-#palette-toggle-btn {
-  background: none; border: 1px solid transparent; color: #aaa;
-  padding: 3px; border-radius: 4px; cursor: pointer; flex-shrink: 0; line-height: 0;
-}
-#palette-toggle-btn:hover { background: #f0f2f5; border-color: #d0d4da; color: #555; }
-#palette-top {
-  padding: 8px 10px;
-  border-bottom: 1px solid #e8eaed;
-  flex-shrink: 0;
-  display: flex; align-items: center; gap: 7px;
-}
-#palette-top h2 {
-  font-size: 10px; font-weight: 700;
-  text-transform: uppercase; letter-spacing: 0.9px;
-  color: #888; flex: 1;
-}
-
-/* ── Legend ── */
-#legend {
-  padding: 7px 11px; border-bottom: 1px solid #e8eaed;
-  display: flex; flex-wrap: wrap; gap: 5px 10px; flex-shrink: 0;
-}
-.legend-item { display: flex; align-items: center; gap: 4px; font-size: 10px; color: #666; }
-.legend-swatch { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
-
-/* ── Modules section ── */
-#modules-section {
-  padding: 6px 11px 7px; border-bottom: 1px solid #e8eaed; flex-shrink: 0;
-}
-#modules-chips { display: flex; flex-wrap: wrap; gap: 4px; }
-.mod-chip {
-  font-size: 9px; font-weight: 600; color: #777;
-  background: #f0f0f0; padding: 2px 5px; border-radius: 2px;
-}
-
-/* ── Palette card list ── */
-#palette-cards { flex: 1; overflow-y: auto; padding: 7px; min-height: 40px; }
-
 /* ── Matrix ── */
 #matrix-wrap { flex: 1; overflow: auto; padding: 12px; }
 table#schedule { border-collapse: collapse; min-width: 640px; width: 100%; table-layout: fixed; }
@@ -277,27 +224,12 @@ table#schedule th {
     <button id="actions-btn" onclick="toggleActionsMenu()" title="Actions">⋯</button>
     <div id="actions-dropdown">
       <button onclick="exportHTML(); closeActionsMenu()">Export HTML</button>
-      <button onclick="exportJSON(); closeActionsMenu()">Save JSON</button>
+      <button onclick="exportJSON(); closeActionsMenu()">Save state (JSON)</button>
     </div>
   </div>
 </div>
 
 <div id="body">
-  <div id="palette">
-    <div id="palette-top">
-      <button id="palette-toggle-btn" onclick="togglePalette()" title="Toggle panel"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="1.5" y="1.5" width="13" height="13" rx="2.5" stroke="currentColor" stroke-width="1.5"/><line x1="5.5" y1="1.5" x2="5.5" y2="14.5" stroke="currentColor" stroke-width="1.5"/></svg></button>
-      <h2>Card Library</h2>
-    </div>
-
-    <div id="legend"></div>
-
-    <div id="modules-section">
-      <div id="modules-chips"></div>
-    </div>
-
-    <div id="palette-cards"></div>
-  </div>
-
   <div id="matrix-wrap">
     <table id="schedule">
       <thead>
@@ -332,7 +264,7 @@ table#schedule th {
       <h3>Exporting</h3>
       <ul>
         <li><strong>Export HTML</strong> — saves the schedule as a standalone HTML table.</li>
-        <li><strong>Save JSON</strong> — saves the full course state as a JSON file.</li>
+        <li><strong>Save state (JSON)</strong> — saves the full course state as a JSON file.</li>
       </ul>
     </div>
   </div>
@@ -365,13 +297,49 @@ const WEEKS        = {{ weeks_json }};
 const _s         = {{ state_json }};
 let cards        = _s.cards        || {};
 let containers   = _s.containers   || {};
-let modules      = _s.modules      || [...MODULES];
+let modules      = (_s.modules && _s.modules.length) ? _s.modules : [...MODULES];
 let nextId       = _s.nextId       || 1;
 const cellLabels = _s.cellLabels   || {};
 const cellNotes  = _s.cellNotes    || {};
 const weekNotes  = _s.weekNotes    || {};
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
+
+function moduleLabelById(id) {
+  if (!id) return '';
+  const m = modules.find(m => m.id === id);
+  return m ? m.label : id;
+}
+
+function _remapCardModule(card, labelToId, modulesList) {
+  if (!card.module || typeof card.module !== 'string') return;
+  if (labelToId[card.module]) { card.module = labelToId[card.module]; return; }
+  const prefix = card.module + ':';
+  const prefixSp = card.module + ' ';
+  const m = modulesList.find(m => m.label.startsWith(prefix) || m.label.startsWith(prefixSp));
+  if (m) card.module = m.id;
+}
+
+function migrateCards() {
+  if (modules.length && typeof modules[0] === 'string') {
+    const oldLabels = modules.slice();
+    modules = oldLabels.map((label, i) => ({ id: 'm' + String(i + 1).padStart(2, '0'), label }));
+    const labelToId = Object.fromEntries(modules.map(m => [m.label, m.id]));
+    for (const card of Object.values(cards)) _remapCardModule(card, labelToId, modules);
+  } else if (!modules.length) {
+    const labels = [...new Set(Object.values(cards).map(c => c.module).filter(Boolean))].sort();
+    if (labels.length) {
+      modules = labels.map((label, i) => ({ id: 'm' + String(i + 1).padStart(2, '0'), label }));
+      const labelToId = Object.fromEntries(modules.map(m => [m.label, m.id]));
+      for (const card of Object.values(cards)) _remapCardModule(card, labelToId, modules);
+    }
+  }
+  for (const card of Object.values(cards)) {
+    if (!('module' in card)) card.module = '';
+  }
+}
+
+migrateCards();
 
 function descPlain(text) {
   if (!text) return '';
@@ -398,7 +366,7 @@ function renderLegend() {
 
 function renderModuleChips() {
   document.getElementById('modules-chips').innerHTML =
-    modules.map(m => `<span class="mod-chip">${m}</span>`).join('');
+    modules.map(m => `<span class="mod-chip">${m.label}</span>`).join('');
 }
 
 // ── Render: Card element ──────────────────────────────────────────────────────
@@ -415,7 +383,7 @@ function cardEl(id) {
     <div class="card-header">
       <span class="card-badge ${cfg.bg}">${cfg.short}</span>
       <span class="card-title">${c.title}</span>
-      ${c.module ? `<span class="card-module">${c.module}</span>` : ''}
+      ${c.module ? `<span class="card-module">${moduleLabelById(c.module)}</span>` : ''}
     </div>
     ${dp  ? `<div class="card-desc">${dp}</div>` : ''}
     ${c.url ? `<div class="card-url">↗ ${c.urlLabel || 'link'}</div>` : ''}`;
@@ -557,7 +525,7 @@ function cardHTMLStr(id) {
   const c = cards[id];
   const cfg = TYPES[c.type] || TYPES.lecture;
   let html = `<div style="border-left:4px solid ${cfg.color};padding:4px 7px;margin:2px 0;background:#fff;font-size:12px;font-family:sans-serif;">`;
-  html += `<strong>${c.title}</strong>${c.module ? ` <span style="font-size:10px;color:#999;background:#f0f0f0;padding:1px 4px;border-radius:2px;">${c.module}</span>` : ''}`;
+  html += `<strong>${c.title}</strong>${c.module ? ` <span style="font-size:10px;color:#999;background:#f0f0f0;padding:1px 4px;border-radius:2px;">${moduleLabelById(c.module)}</span>` : ''}`;
   if (c.description) html += `<div style="color:#444;font-size:11px;margin-top:3px;">${renderMarkdown(c.description)}</div>`;
   if (c.url)         html += `<br><a href="${c.url}" style="font-size:11px;color:#2B7EC1;">${c.urlLabel || c.url}</a>`;
   html += `</div>`;
@@ -618,11 +586,7 @@ function closeHelp() { document.getElementById('help-overlay').classList.remove(
 function helpOverlayClick(e) { if (e.target === document.getElementById('help-overlay')) closeHelp(); }
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeHelp(); });
 
-// ── Palette & density ─────────────────────────────────────────────────────────
-
-function togglePalette() {
-  document.getElementById('palette').classList.toggle('collapsed');
-}
+// ── Density ───────────────────────────────────────────────────────────────────
 
 const DENSITY_MODES = ['expanded', 'condensed', 'synopsis'];
 let densityMode = 'expanded';
@@ -648,10 +612,7 @@ document.addEventListener('click', e => {
 
 // ── Init ──────────────────────────────────────────────────────────────────────
 
-renderLegend();
-renderModuleChips();
 renderMatrix();
-renderContainer('palette');
 </script>
 </body>
 </html>

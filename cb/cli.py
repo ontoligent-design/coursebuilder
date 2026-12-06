@@ -89,8 +89,11 @@ def init(config_path, cards_path, from_path, no_remap, force, output_path):
     output.write_text(html, encoding='utf-8')
     click.echo(f"Created: {output}")
 
-    state_file.write_text(json.dumps(initial_state, indent=2), encoding='utf-8')
-    click.echo(f"Created: {state_file}")
+    if not state_file.exists():
+        state_file.write_text(json.dumps(initial_state, indent=2), encoding='utf-8')
+        click.echo(f"Created: {state_file}")
+    else:
+        click.echo(f"Skipped: {state_file} (already exists — your work is safe)")
 
 
 # ── Validation ────────────────────────────────────────────────────────────────
@@ -237,6 +240,12 @@ def _import_csv(path: Path, state: dict) -> None:
 # ── serve ─────────────────────────────────────────────────────────────────────
 
 def _make_handler(html_path: Path, state_path: Path):
+    # Read version from existing state file so server restarts don't trigger false conflicts
+    try:
+        _sv = [json.loads(state_path.read_text()).get('_v', 0)] if state_path.exists() else [0]
+    except Exception:
+        _sv = [0]
+
     class _Handler(http.server.BaseHTTPRequestHandler):
         def do_GET(self):
             if self.path in ('/', '/cb.html'):
@@ -247,7 +256,12 @@ def _make_handler(html_path: Path, state_path: Path):
                 self.end_headers()
                 self.wfile.write(data)
             elif self.path == '/state':
-                data = state_path.read_bytes() if state_path.exists() else b'{}'
+                try:
+                    obj = json.loads(state_path.read_bytes()) if state_path.exists() else {}
+                except Exception:
+                    obj = {}
+                obj['_v'] = _sv[0]
+                data = json.dumps(obj).encode()
                 self.send_response(200)
                 self.send_header('Content-Type', 'application/json')
                 self.send_header('Content-Length', str(len(data)))
@@ -264,6 +278,17 @@ def _make_handler(html_path: Path, state_path: Path):
                     data = json.loads(body)
                     if not isinstance(data.get('cards'), dict):
                         raise ValueError('Invalid state: missing cards dict')
+                    client_v = data.pop('_v', None)
+                    if client_v != _sv[0]:
+                        self.send_response(409)
+                        self.send_header('Content-Type', 'application/json')
+                        self.end_headers()
+                        self.wfile.write(json.dumps(
+                            {'error': 'conflict', 'serverVersion': _sv[0]}
+                        ).encode())
+                        return
+                    _sv[0] += 1
+                    data['_v'] = _sv[0]
                     state_path.write_text(
                         json.dumps(data, indent=2, ensure_ascii=False),
                         encoding='utf-8',
@@ -271,7 +296,7 @@ def _make_handler(html_path: Path, state_path: Path):
                     self.send_response(200)
                     self.send_header('Content-Type', 'application/json')
                     self.end_headers()
-                    self.wfile.write(b'{"ok":true}')
+                    self.wfile.write(json.dumps({'ok': True, 'version': _sv[0]}).encode())
                 except (json.JSONDecodeError, ValueError) as exc:
                     self.send_response(400)
                     self.send_header('Content-Type', 'application/json')

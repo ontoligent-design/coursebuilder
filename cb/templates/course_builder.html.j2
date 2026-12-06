@@ -495,11 +495,9 @@ table#schedule th {
     <button id="actions-btn" onclick="toggleActionsMenu()" title="Actions">⋯</button>
     <div id="actions-dropdown">
       <button onclick="exportHTML();   closeActionsMenu()">Export HTML</button>
-      <button onclick="exportJSON();   closeActionsMenu()">Save JSON</button>
-      <button onclick="triggerLoad();  closeActionsMenu()">Load JSON</button>
+      <button onclick="exportJSON();   closeActionsMenu()">Save state (JSON)</button>
+      <button onclick="triggerLoad();  closeActionsMenu()">Load state (JSON)</button>
       <button onclick="triggerImportCSV(); closeActionsMenu()">Import Cards (CSV)</button>
-      <div class="menu-sep"></div>
-      <button class="menu-danger" onclick="resetState()">Reset</button>
     </div>
   </div>
 {% if github_owner %}
@@ -632,7 +630,7 @@ table#schedule th {
       <ul>
         <li>If GitHub sync is configured (🔗 in the header), every change auto-commits to your repo within 2 seconds. State loads from GitHub on every page open — any browser, any device.</li>
         <li>Without GitHub sync, state saves to <strong>localStorage</strong> only — clearing your browser data will erase it.</li>
-        <li>Use <strong>Save JSON</strong> for a portable backup; <strong>Load JSON</strong> to restore. When GitHub sync is active, loading a JSON also pushes it to GitHub.</li>
+        <li>Use <strong>Save state (JSON)</strong> for a portable backup; <strong>Load state (JSON)</strong> to restore. When GitHub sync is active, loading a JSON also pushes it to GitHub.</li>
         <li><strong>Import Cards (CSV)</strong> adds cards to the palette. Expected columns: <code>title, type, module, description, url, url_label</code>. Duplicates are skipped.</li>
         <li><strong>Export HTML</strong> saves the schedule as a standalone HTML table.</li>
       </ul>
@@ -760,6 +758,12 @@ function descPlain(text) {
     .replace(/\n+/g, ' ').trim();
 }
 
+function moduleLabelById(id) {
+  if (!id) return '';
+  const m = modules.find(m => m.id === id);
+  return m ? m.label : id;
+}
+
 function getState() {
   return { version: 1, cards, containers, cellLabels, cellNotes, weekNotes, modules, nextId };
 }
@@ -784,21 +788,59 @@ function showSaveStatus(msg) {
   el._t = setTimeout(() => { el.style.opacity = '0'; }, 2000);
 }
 
+function _showConflictBanner() {
+  if (document.getElementById('conflict-banner')) return;
+  const b = document.createElement('div');
+  b.id = 'conflict-banner';
+  b.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:9999;background:#c0392b;color:#fff;'
+    + 'padding:10px 16px;display:flex;align-items:center;gap:12px;font-size:13px;font-family:sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.4);';
+  b.innerHTML =
+    '<span style="flex:1">⚠ <strong>Another tab saved newer changes.</strong> Auto-save paused on this tab to protect your data.</span>'
+    + '<button onclick="location.reload()" style="background:#fff;color:#c0392b;border:none;padding:5px 12px;border-radius:3px;cursor:pointer;font-weight:600;white-space:nowrap;">Reload (safe)</button>'
+    + '<button onclick="_forceServerSave()" style="background:#922b21;color:#fff;border:1px solid rgba(255,255,255,.5);padding:5px 12px;border-radius:3px;cursor:pointer;white-space:nowrap;">Overwrite with this tab</button>';
+  document.body.prepend(b);
+}
+
+async function _forceServerSave() {
+  try {
+    const r = await fetch('/state');
+    if (!r.ok) { showSaveStatus('⚠ Save error'); return; }
+    const data = await r.json();
+    _stateVersion = data._v !== undefined ? data._v : 0;
+    _conflictPaused = false;
+    document.getElementById('conflict-banner')?.remove();
+    saveState();
+  } catch { showSaveStatus('⚠ Save error'); }
+}
+
 let _ghSaveTimer     = null;
 let _serverSaveTimer = null;
+let _stateVersion    = 0;   // tracks server's generation counter
+let _conflictPaused  = false;
 
 function saveState() {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(getState()));
   if (SERVED) {
+    if (_conflictPaused) return;
     clearTimeout(_serverSaveTimer);
     _serverSaveTimer = setTimeout(async () => {
       try {
         const r = await fetch('/state', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(getState()),
+          body: JSON.stringify({ ...getState(), _v: _stateVersion }),
         });
-        showSaveStatus(r.ok ? '✓ Saved' : '⚠ Save error');
+        if (r.ok) {
+          const result = await r.json();
+          _stateVersion = result.version;
+          showSaveStatus('✓ Saved');
+        } else if (r.status === 409) {
+          _conflictPaused = true;
+          showSaveStatus('⚠ Conflict');
+          _showConflictBanner();
+        } else {
+          showSaveStatus('⚠ Save error');
+        }
       } catch { showSaveStatus('⚠ Save error'); }
     }, 500);
   } else if (GH_ENABLED && ghToken()) {
@@ -821,7 +863,7 @@ function loadState() {
     cellLabels = s.cellLabels || {};
     cellNotes  = s.cellNotes  || {};
     weekNotes  = s.weekNotes  || {};
-    modules = s.modules || [...MODULES];
+    modules = (s.modules && s.modules.length) ? s.modules : [...MODULES];
     nextId = s.nextId || 1;
     migrateCards();
     return true;
@@ -851,7 +893,7 @@ async function ghLoad() {
     cellLabels = s.cellLabels || {};
     cellNotes  = s.cellNotes  || {};
     weekNotes  = s.weekNotes  || {};
-    modules    = s.modules    || [...MODULES];
+    modules    = (s.modules && s.modules.length) ? s.modules : [...MODULES];
     nextId     = s.nextId     || 1;
     migrateCards();
     return true;
@@ -918,7 +960,7 @@ function applyState(data) {
   cellLabels = data.cellLabels || {};
   cellNotes  = data.cellNotes  || {};
   weekNotes  = data.weekNotes  || {};
-  modules = data.modules || [...MODULES];
+  modules = (data.modules && data.modules.length) ? data.modules : [...MODULES];
   migrateCards();
   const nums = Object.keys(data.cards).map(k => parseInt(k.replace(/\D/g,'')) || 0);
   nextId = data.nextId || (nums.length ? Math.max(...nums) + 1 : 1);
@@ -953,7 +995,31 @@ function resetState() {
 
 // ── Migration & module selects ────────────────────────────────────────────────
 
+function _remapCardModule(card, labelToId, modulesList) {
+  if (!card.module || typeof card.module !== 'string') return;
+  if (labelToId[card.module]) { card.module = labelToId[card.module]; return; }
+  // Prefix match: 'M01' matches 'M01: Intro', 'M01 Foo' etc.
+  const prefix = card.module + ':';
+  const prefixSp = card.module + ' ';
+  const m = modulesList.find(m => m.label.startsWith(prefix) || m.label.startsWith(prefixSp));
+  if (m) card.module = m.id;
+}
+
 function migrateCards() {
+  // Normalize modules: string[] → {id,label}[]
+  if (modules.length && typeof modules[0] === 'string') {
+    const oldLabels = modules.slice();
+    modules = oldLabels.map((label, i) => ({ id: 'm' + String(i + 1).padStart(2, '0'), label }));
+    const labelToId = Object.fromEntries(modules.map(m => [m.label, m.id]));
+    for (const card of Object.values(cards)) _remapCardModule(card, labelToId, modules);
+  } else if (!modules.length) {
+    const labels = [...new Set(Object.values(cards).map(c => c.module).filter(Boolean))].sort();
+    if (labels.length) {
+      modules = labels.map((label, i) => ({ id: 'm' + String(i + 1).padStart(2, '0'), label }));
+      const labelToId = Object.fromEntries(modules.map(m => [m.label, m.id]));
+      for (const card of Object.values(cards)) _remapCardModule(card, labelToId, modules);
+    }
+  }
   for (const card of Object.values(cards)) {
     if ('notes' in card) {
       if (!card.description && card.notes) card.description = card.notes;
@@ -965,7 +1031,7 @@ function migrateCards() {
 
 function populateModuleSelects() {
   const opts = '<option value="">— no module —</option>' +
-    modules.map(m => `<option value="${m}">${m}</option>`).join('');
+    modules.map(m => `<option value="${m.id}">${m.label}</option>`).join('');
   ['m-module', 'f-module'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.innerHTML = opts;
@@ -975,11 +1041,11 @@ function populateModuleSelects() {
 
 function renderModuleChips() {
   document.getElementById('modules-chips').innerHTML =
-    modules.map(m => `<span class="mod-chip">${m}</span>`).join('');
+    modules.map(m => `<span class="mod-chip">${m.label}</span>`).join('');
 }
 
 function startEditModules() {
-  document.getElementById('modules-ta').value = modules.join('\n');
+  document.getElementById('modules-ta').value = modules.map(m => m.label).join('\n');
   document.getElementById('modules-view').style.display = 'none';
   document.getElementById('modules-edit').style.display = 'block';
   document.getElementById('modules-ta').focus();
@@ -991,11 +1057,20 @@ function cancelEditModules() {
 }
 
 function saveModules() {
-  modules = document.getElementById('modules-ta').value
+  const newLabels = document.getElementById('modules-ta').value
     .split('\n').map(s => s.trim()).filter(Boolean);
+  // Match by position: line i keeps modules[i].id, so renames propagate to cards
+  let nextMid = modules.length ? Math.max(0, ...modules.map(m => parseInt(m.id.slice(1)) || 0)) + 1 : 1;
+  modules = newLabels.map((label, i) => {
+    if (i < modules.length) return { id: modules[i].id, label };
+    return { id: 'm' + String(nextMid++).padStart(2, '0'), label };
+  });
   populateModuleSelects();
   if (modalCardId) document.getElementById('m-module').value = cards[modalCardId].module || '';
   saveState();
+  renderMatrix();
+  renderContainer('palette');
+  renderContainer('bin');
   cancelEditModules();
 }
 
@@ -1010,13 +1085,15 @@ async function initApp() {
       const r = await fetch('/state');
       if (r.ok) {
         const data = await r.json();
+        _stateVersion = data._v !== undefined ? data._v : 0;
+        delete data._v;
         if (data.cards && data.containers) {
           cards      = data.cards;
           containers = data.containers;
           cellLabels = data.cellLabels || {};
           cellNotes  = data.cellNotes  || {};
           weekNotes  = data.weekNotes  || {};
-          modules    = data.modules    || [...MODULES];
+          modules    = (data.modules && data.modules.length) ? data.modules : [...MODULES];
           nextId     = data.nextId     || 1;
           migrateCards();
           loaded = true;
@@ -1068,7 +1145,7 @@ function cardEl(id) {
     <div class="card-header">
       <span class="card-badge ${cfg.bg}">${cfg.short}</span>
       <span class="card-title">${c.title}</span>
-      ${c.module ? `<span class="card-module">${c.module}</span>` : ''}
+      ${c.module ? `<span class="card-module">${moduleLabelById(c.module)}</span>` : ''}
     </div>
     ${c.description ? `<div class="card-desc">${renderMarkdown(c.description)}</div>` : ''}
     ${c.url ? `<div class="card-url">↗ ${c.urlLabel || 'link'}</div>` : ''}`;
@@ -1546,7 +1623,7 @@ function cardHTMLStr(id) {
   const c = cards[id];
   const cfg = TYPES[c.type] || TYPES.lecture;
   let html = `<div style="border-left:4px solid ${cfg.color};padding:4px 7px;margin:2px 0;background:#fff;font-size:12px;font-family:sans-serif;">`;
-  html += `<strong>${c.title}</strong>${c.module ? ` <span style="font-size:10px;color:#999;background:#f0f0f0;padding:1px 4px;border-radius:2px;">${c.module}</span>` : ''}`;
+  html += `<strong>${c.title}</strong>${c.module ? ` <span style="font-size:10px;color:#999;background:#f0f0f0;padding:1px 4px;border-radius:2px;">${moduleLabelById(c.module)}</span>` : ''}`;
   if (c.description) html += `<div style="color:#444;font-size:11px;margin-top:3px;">${renderMarkdown(c.description)}</div>`;
   if (c.url)         html += `<br><a href="${c.url}" style="font-size:11px;color:#2B7EC1;">${c.urlLabel || c.url}</a>`;
   html += `</div>`;

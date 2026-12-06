@@ -133,6 +133,20 @@ cb serve          # auto-saves all changes to cb-state.json
 cb publish        # generates docs/index.html
 ```
 
+## Module Key-Value Structure
+
+Modules are stored as `{id, label}` objects. Cards store the opaque `id`; display
+uses `moduleLabelById(id)` for lookup. Renaming a module label in the editor
+preserves its ID, so all cards update automatically.
+
+**Migration:** `migrateCards()` runs on every state load. It converts string arrays
+to object arrays and remaps card `module` values via a label→id map. Cards whose
+module string doesn't match a known label are left as-is (displayed as their raw
+value until manually re-assigned).
+
+**YAML config modules** (string list) are normalized to `{id,label}` by
+`_normalize_modules()` in `render.py` before being baked into the template.
+
 ## Broader Vision
 
 `cb` is currently a single-user preprocessing tool. The longer-term goal is a
