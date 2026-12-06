@@ -387,7 +387,7 @@ function cardEl(id) {
       ${c.module ? `<span class="card-module">${moduleLabelById(c.module)}</span>` : ''}
     </div>
     ${dp  ? `<div class="card-desc">${dp}</div>` : ''}
-    ${c.url ? `<div class="card-url">↗ ${c.urlLabel || 'link'}</div>` : ''}`;
+    ${c.url ? `<a class="card-url" href="${c.url}" target="_blank" rel="noopener">↗ ${c.urlLabel || 'link'}</a>` : ''}`;
   return div;
 }
 
