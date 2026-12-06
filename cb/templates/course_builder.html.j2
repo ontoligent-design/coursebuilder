@@ -157,13 +157,6 @@ body {
 }
 .sec-body.collapsed { max-height: 0; opacity: 0; }
 
-#legend {
-  padding: 7px 11px;
-  display: flex; flex-wrap: wrap; gap: 5px 10px;
-}
-.legend-item { display: flex; align-items: center; gap: 4px; font-size: 10px; color: #666; }
-.legend-swatch { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
-
 /* ── Modules section ── */
 #modules-section { flex-shrink: 0; border-bottom: 1px solid #e8eaed; }
 #modules-body { padding: 6px 11px 7px; }
@@ -590,15 +583,6 @@ table#schedule th {
       <div class="form-row">
         <button id="form-add" onclick="addCard()">Add</button>
         <button id="form-cancel" onclick="toggleForm()">Cancel</button>
-      </div>
-    </div>
-
-    <div id="legend-section">
-      <div class="sec-header" id="legend-header" onclick="toggleSection('legend-section')">
-        <span class="sec-chevron">▾</span><span>Types</span>
-      </div>
-      <div class="sec-body" id="legend-body">
-        <div id="legend"></div>
       </div>
     </div>
 
@@ -1151,7 +1135,7 @@ function toggleSection(sectionId) {
 }
 
 function restoreSections() {
-  ['legend-section', 'modules-section'].forEach(id => {
+  ['modules-section'].forEach(id => {
     if (localStorage.getItem(`cb-sec-${id}`) === '1') {
       document.querySelector(`#${id} .sec-body`)?.classList.add('collapsed');
       document.querySelector(`#${id} .sec-header`)?.classList.add('collapsed');
@@ -1216,7 +1200,6 @@ async function initApp() {
     }
   }
   populateModuleSelects();
-  renderLegend();
   renderMatrix();
   renderContainer('palette');
   updateGHStatus();
@@ -1225,15 +1208,6 @@ async function initApp() {
 
 // ── Render: Legend ────────────────────────────────────────────────────────────
 
-function renderLegend() {
-  document.getElementById('legend').innerHTML =
-    Object.entries(TYPES).map(([t, cfg]) =>
-      `<div class="legend-item">
-        <div class="legend-swatch" style="background:${cfg.color}"></div>
-        <span>${cfg.short}</span>
-      </div>`
-    ).join('');
-}
 
 // ── Render: Card element ──────────────────────────────────────────────────────
 
