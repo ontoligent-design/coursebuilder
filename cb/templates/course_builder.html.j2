@@ -141,17 +141,32 @@ body {
 #form-cancel { background: #e0e3e8; color: #444; }
 
 /* ── Legend ── */
+/* ── Collapsible sections ── */
+.sec-header {
+  display: flex; align-items: center; gap: 5px;
+  padding: 4px 11px; cursor: pointer; user-select: none;
+  font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.7px;
+  color: #aaa; border-bottom: 1px solid #e8eaed; flex-shrink: 0;
+}
+.sec-header:hover { color: #777; background: #fafafa; }
+.sec-chevron { font-size: 8px; transition: transform 0.15s; display: inline-block; }
+.sec-header.collapsed .sec-chevron { transform: rotate(-90deg); }
+.sec-body {
+  overflow: hidden; max-height: 400px;
+  transition: max-height 0.2s ease, opacity 0.15s ease; opacity: 1;
+}
+.sec-body.collapsed { max-height: 0; opacity: 0; }
+
 #legend {
-  padding: 7px 11px; border-bottom: 1px solid #e8eaed;
-  display: flex; flex-wrap: wrap; gap: 5px 10px; flex-shrink: 0;
+  padding: 7px 11px;
+  display: flex; flex-wrap: wrap; gap: 5px 10px;
 }
 .legend-item { display: flex; align-items: center; gap: 4px; font-size: 10px; color: #666; }
 .legend-swatch { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
 
 /* ── Modules section ── */
-#modules-section {
-  padding: 6px 11px 7px; border-bottom: 1px solid #e8eaed; flex-shrink: 0;
-}
+#modules-section { flex-shrink: 0; border-bottom: 1px solid #e8eaed; }
+#modules-body { padding: 6px 11px 7px; }
 #modules-view { display: flex; align-items: flex-start; gap: 6px; }
 #modules-chips { display: flex; flex-wrap: wrap; gap: 4px; flex: 1; }
 .mod-chip {
@@ -578,18 +593,31 @@ table#schedule th {
       </div>
     </div>
 
-    <div id="legend"></div>
+    <div id="legend-section">
+      <div class="sec-header" id="legend-header" onclick="toggleSection('legend-section')">
+        <span class="sec-chevron">▾</span><span>Types</span>
+      </div>
+      <div class="sec-body" id="legend-body">
+        <div id="legend"></div>
+      </div>
+    </div>
 
     <div id="modules-section">
-      <div id="modules-view">
-        <div id="modules-chips"></div>
-        <button id="modules-edit-btn" onclick="startEditModules()">Edit</button>
+      <div class="sec-header" id="modules-header" onclick="toggleSection('modules-section')">
+        <span class="sec-chevron">▾</span><span>Modules</span>
+        <span style="flex:1"></span>
+        <button id="modules-edit-btn" onclick="event.stopPropagation();startEditModules()">Edit</button>
       </div>
-      <div id="modules-edit" style="display:none">
-        <textarea id="modules-ta" placeholder="One module per line"></textarea>
-        <div class="form-row" style="margin-top:5px">
-          <button class="mod-save" onclick="saveModules()">Save</button>
-          <button class="mod-cancel" onclick="cancelEditModules()">Cancel</button>
+      <div class="sec-body" id="modules-body">
+        <div id="modules-view" style="padding:6px 11px 7px">
+          <div id="modules-chips"></div>
+        </div>
+        <div id="modules-edit" style="display:none;padding:0 11px 7px">
+          <textarea id="modules-ta" placeholder="One module per line"></textarea>
+          <div class="form-row" style="margin-top:5px">
+            <button class="mod-save" onclick="saveModules()">Save</button>
+            <button class="mod-cancel" onclick="cancelEditModules()">Cancel</button>
+          </div>
         </div>
       </div>
     </div>
@@ -1114,6 +1142,24 @@ function cancelEditModules() {
   document.getElementById('modules-edit').style.display = 'none';
 }
 
+function toggleSection(sectionId) {
+  const header = document.querySelector(`#${sectionId} .sec-header`);
+  const body   = document.querySelector(`#${sectionId} .sec-body`);
+  if (!header || !body) return;
+  const collapsed = body.classList.toggle('collapsed');
+  header.classList.toggle('collapsed', collapsed);
+  localStorage.setItem(`cb-sec-${sectionId}`, collapsed ? '1' : '0');
+}
+
+function restoreSections() {
+  ['legend-section', 'modules-section'].forEach(id => {
+    if (localStorage.getItem(`cb-sec-${id}`) === '1') {
+      document.querySelector(`#${id} .sec-body`)?.classList.add('collapsed');
+      document.querySelector(`#${id} .sec-header`)?.classList.add('collapsed');
+    }
+  });
+}
+
 function saveModules() {
   const newLabels = document.getElementById('modules-ta').value
     .split('\n').map(s => s.trim()).filter(Boolean);
@@ -1175,6 +1221,7 @@ async function initApp() {
   renderMatrix();
   renderContainer('palette');
   updateGHStatus();
+  restoreSections();
 }
 
 // ── Render: Legend ────────────────────────────────────────────────────────────
