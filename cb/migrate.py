@@ -31,7 +31,11 @@ def extract_state(
         remap = False
 
     # Build new container skeleton
-    containers: dict = {'palette': [], 'bin': []}
+    containers: dict = {
+        'palette': [], 'bin': [],
+        'c-overview': [], 'c-resources': [], 'c-policies': [],
+        'c-assignments': [], 'c-notes': [],
+    }
     for w in weeks:
         if not w.get('recess'):
             for day in new_days:

@@ -131,7 +131,7 @@ body {
   border: 1px solid #ccc; border-radius: 3px;
   font-size: 12px; font-family: inherit; margin-bottom: 5px;
 }
-#new-card-form textarea { resize: none; }
+#new-card-form textarea { resize: vertical; max-height: 200px; overflow-y: auto; }
 #new-card-form .form-row { display: flex; gap: 5px; }
 #new-card-form .form-row button {
   flex: 1; padding: 5px; border-radius: 3px;
@@ -211,6 +211,18 @@ body {
 
 /* ── Matrix ── */
 #matrix-wrap { flex: 1; overflow: auto; padding: 12px; }
+#course-header { display: flex; gap: 8px; margin-bottom: 10px; min-width: 640px; }
+.course-header-col { flex: 1; border: 1px solid #c8cdd5; border-radius: 5px; overflow: hidden; }
+.course-header-col-title {
+  background: #1a3a5c; color: white;
+  padding: 5px 10px; font-size: 11px; font-weight: 600;
+  text-transform: uppercase; letter-spacing: 0.5px;
+}
+.course-header-cards {
+  min-height: 48px; padding: 4px;
+  background: #f8f9fb;
+}
+.course-header-cards.drag-over { background: #e8f0fe; }
 table#schedule { border-collapse: collapse; min-width: 640px; width: 100%; table-layout: fixed; }
 table#schedule th:first-child { width: 92px; }
 table#schedule th:not(:first-child) { width: calc((100% - 92px) / {{ meeting_days | length }}); }
@@ -356,6 +368,7 @@ table#schedule th {
 .bg-project  { background: #0F9B9B; }
 .bg-reading  { background: #9B6240; }
 .bg-note     { background: #888ea8; }
+.bg-info     { background: #5b6a8a; }
 
 /* ── Bin ── */
 #bin {
@@ -464,12 +477,13 @@ table#schedule th {
 #modal-body select:focus,
 #modal-body textarea:focus { outline: none; border-color: #2B7EC1; box-shadow: 0 0 0 2px rgba(43,126,193,0.15); }
 #modal-body textarea { resize: vertical; }
-#m-notes    { height: 56px; }
-#m-desc     { height: 90px; }
+#m-notes    { height: 56px; max-height: 200px; overflow-y: auto; }
+#m-desc     { height: 90px; max-height: 300px; overflow-y: auto; }
 #m-desc-preview {
   display: none; margin-top: 6px; padding: 7px 9px;
   background: #f8f9fa; border: 1px solid #e8eaed; border-radius: 4px;
   font-size: 12px; color: #333; line-height: 1.5;
+  max-height: 260px; overflow-y: auto;
 }
 #m-desc-preview:not(:empty) { display: block; }
 #m-desc-preview p  { margin: 0 0 5px; }
@@ -575,6 +589,7 @@ table#schedule th {
         <option value="project">Project</option>
         <option value="reading">Reading</option>
         <option value="note">Note</option>
+        <option value="info">Info</option>
       </select>
       <select id="f-module"><option value="">— module —</option></select>
       <textarea id="f-desc" placeholder="Description — shown on card, markdown OK" style="height:52px;"></textarea>
@@ -624,6 +639,7 @@ table#schedule th {
           <option value="project">Project</option>
           <option value="reading">Reading</option>
           <option value="note">Note</option>
+          <option value="info">Info</option>
         </select>
       </div>
     </div>
@@ -638,6 +654,38 @@ table#schedule th {
   </div>
 
   <div id="matrix-wrap">
+    <div id="course-header">
+      <div class="course-header-col">
+        <div class="course-header-col-title">Overview</div>
+        <div class="course-header-cards" data-container="c-overview"
+          ondragover="onDragOver(event)" ondrop="onDrop(event)"
+          ondragenter="onContainerEnter(event)" ondragleave="onContainerLeave(event)"></div>
+      </div>
+      <div class="course-header-col">
+        <div class="course-header-col-title">Resources</div>
+        <div class="course-header-cards" data-container="c-resources"
+          ondragover="onDragOver(event)" ondrop="onDrop(event)"
+          ondragenter="onContainerEnter(event)" ondragleave="onContainerLeave(event)"></div>
+      </div>
+      <div class="course-header-col">
+        <div class="course-header-col-title">Policies</div>
+        <div class="course-header-cards" data-container="c-policies"
+          ondragover="onDragOver(event)" ondrop="onDrop(event)"
+          ondragenter="onContainerEnter(event)" ondragleave="onContainerLeave(event)"></div>
+      </div>
+      <div class="course-header-col">
+        <div class="course-header-col-title">Assignments</div>
+        <div class="course-header-cards" data-container="c-assignments"
+          ondragover="onDragOver(event)" ondrop="onDrop(event)"
+          ondragenter="onContainerEnter(event)" ondragleave="onContainerLeave(event)"></div>
+      </div>
+      <div class="course-header-col">
+        <div class="course-header-col-title">Notes</div>
+        <div class="course-header-cards" data-container="c-notes"
+          ondragover="onDragOver(event)" ondrop="onDrop(event)"
+          ondragenter="onContainerEnter(event)" ondragleave="onContainerLeave(event)"></div>
+      </div>
+    </div>
     <table id="schedule">
       <thead>
         <tr>
@@ -725,6 +773,7 @@ table#schedule th {
         <option value="project">Project</option>
         <option value="reading">Reading</option>
         <option value="note">Note</option>
+        <option value="info">Info</option>
       </select>
       <label>Module</label>
       <select id="m-module"><option value="">— no module —</option></select>
@@ -759,6 +808,7 @@ const TYPES = {
   project:  { short: 'Proj', bg: 'bg-project',  color: '#0F9B9B' },
   reading:  { short: 'Read', bg: 'bg-reading',  color: '#9B6240' },
   note:     { short: 'Note', bg: 'bg-note',     color: '#888ea8' },
+  info:     { short: 'Info', bg: 'bg-info',     color: '#5b6a8a' },
 };
 
 const DAY_LABELS = {
@@ -1202,6 +1252,19 @@ async function initApp() {
   populateModuleSelects();
   renderMatrix();
   renderContainer('palette');
+  for (const cid of ['c-overview','c-resources','c-policies','c-assignments','c-notes']) {
+    if (!containers[cid]) containers[cid] = [];
+    renderContainer(cid);
+    const col = document.querySelector(`[data-container="${cid}"]`)?.closest('.course-header-col');
+    if (col && !col.querySelector('.cell-add-btn')) {
+      const btn = document.createElement('button');
+      btn.className = 'cell-add-btn';
+      btn.textContent = '+';
+      btn.title = 'Add card to this section';
+      btn.addEventListener('click', () => addCardToCell(cid));
+      col.appendChild(btn);
+    }
+  }
   updateGHStatus();
   restoreSections();
 }

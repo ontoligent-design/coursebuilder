@@ -178,7 +178,11 @@ def _validate_config(config: dict) -> None:
 # ── State helpers ─────────────────────────────────────────────────────────────
 
 def _empty_state(weeks: list, meeting_days: list) -> dict:
-    containers: dict = {'palette': [], 'bin': []}
+    containers: dict = {
+        'palette': [], 'bin': [],
+        'c-overview': [], 'c-resources': [], 'c-policies': [],
+        'c-assignments': [], 'c-notes': [],
+    }
     for w in weeks:
         if not w.get('recess'):
             for day in meeting_days:
