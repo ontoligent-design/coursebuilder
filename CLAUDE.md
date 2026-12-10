@@ -133,6 +133,12 @@ cb serve          # auto-saves all changes to cb-state.json
 cb publish        # generates docs/index.html
 ```
 
+## Tasks
+
+Work is tracked in `TASKS.md` at the repo root. Read it at the start of a session;
+the conventions are at the top of that file. Commit messages for task work start
+with the task ID (`T007: …`).
+
 ## Module Key-Value Structure
 
 Modules are stored as `{id, label}` objects. Cards store the opaque `id`; display
