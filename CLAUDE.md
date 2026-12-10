@@ -168,3 +168,6 @@ schedule-first LMS with three cleanly separated concerns:
 The card model (type, module, description, URL) is designed to survive this
 transition. The key unresolved architectural question is whether a card in a
 schedule is a *copy* of a learning object or a *reference* to a versioned one.
+
+Ideas for expanding scope live in `docs/ideas/`, one file per idea, each with a
+`Status:` line. They are not commitments: don't steer work toward them unless asked.

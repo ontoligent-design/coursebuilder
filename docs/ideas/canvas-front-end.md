@@ -1,6 +1,6 @@
-# Canvas Integration Proposal
+# Canvas Front-End
 
-*Draft — 2026-12-09*
+Status: tabled (2026-12-10) · First drafted 2026-12-09
 
 ## Goal
 

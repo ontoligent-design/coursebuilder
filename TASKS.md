@@ -2,19 +2,22 @@
 
 **How this file works**
 
-- One task per `###` heading: `### T007 · Short title`, followed by the
-  requirements in plain text, as long as they need to be.
+- One task per `###` heading, followed by the requirements in plain text, as long
+  as they need to be. Write a new task as just `### Short title`, with no ID:
+  Claude adds one (`### T007 · Short title`) the next time it reads the file.
 - Add a `Repo:` line if the work isn't in this repo.
 - The section a task is in is its status: **Open** (to do), **Later** (parked),
   **Closed** (done or dropped).
-- IDs go up by one and are never reused.
+- Ideas that aren't decided work belong in `docs/ideas/` (one file per idea),
+  not here. When you decide to act on one, its tasks come here and link back to it.
+- IDs go up by one and are never reused. Claude assigns them and fixes duplicates.
 - Commits for a task start their message with its ID (`T007: …`), so
   `git log --grep=T007` finds them.
 - To close a task, move it to **Closed** and add one line: `Done 2026-12-11` or
   `Dropped 2026-12-11: reason`. Make that move in the same commit as the work.
 - Claude reads this file at the start of a session and works tasks when asked. It
-  adds notes under a task as `Note (Claude): …` and creates new tasks only when
-  asked.
+  numbers tasks that have no ID, adds notes under a task as `Note (Claude): …`,
+  and creates new tasks only when asked.
 
 ## Open
 
@@ -41,10 +44,7 @@ Repo: ~/Repos/Courses/DS5001/DS5001-2027-01/cb-repo
 
 ## Later
 
-### T005 · Canvas front-end
-
-Use cb's schedule as a front-end to Canvas. Proposal:
-`docs/canvas-integration.md`. Tabled 2026-12-10 to focus on the current app.
+(none)
 
 ## Closed
 
@@ -76,3 +76,11 @@ Note (Claude): Mostly done in 979f8f3 "Added Canvas integration spec"
 `CLAUDE.md` pointer to it. Committing those as `T004: …` closes this task.
 
 Done 2026-12-10
+
+### T005 · Canvas front-end
+
+Use cb's schedule as a front-end to Canvas. Tabled 2026-12-10 to focus on the
+current app.
+
+Dropped 2026-12-10: an idea, not a task. Moved to
+`docs/ideas/canvas-front-end.md`.
