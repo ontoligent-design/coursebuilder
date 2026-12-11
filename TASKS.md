@@ -28,12 +28,6 @@ shows the empty starting grid, which looks like data loss. Show a notice instead
 "No saved schedule in this browser. Run `cb serve` and open http://localhost:8765."
 Don't show it in server mode, or in file mode when saved state exists.
 
-### T003 · Commit DS 5001 working state
-
-Repo: ~/Repos/Courses/DS5001/DS5001-2027-01/cb-repo
-
-`cb-state.json` has 32 more cards than the last commit (238 vs. 206). Commit it.
-
 ## Later
 
 (none)
@@ -41,6 +35,17 @@ Repo: ~/Repos/Courses/DS5001/DS5001-2027-01/cb-repo
 ## Closed
 
 Work before 2026-12-10, when this file was started, is in `git log`.
+
+### T003 · Commit DS 5001 working state
+
+Repo: ~/Repos/Courses/DS5001/DS5001-2027-01/cb-repo
+
+`cb-state.json` has 32 more cards than the last commit (238 vs. 206). Commit it.
+
+Note (Claude): Committed and pushed in cb-repo as e0f3ed7 "Move more cards out
+of library" (2026-12-11), with 246 cards.
+
+Done 2026-12-11
 
 ### T002 · Connecting GitHub must not push an empty schedule
 
