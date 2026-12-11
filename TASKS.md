@@ -28,14 +28,6 @@ shows the empty starting grid, which looks like data loss. Show a notice instead
 "No saved schedule in this browser. Run `cb serve` and open http://localhost:8765."
 Don't show it in server mode, or in file mode when saved state exists.
 
-### T002 · Connecting GitHub must not push an empty schedule
-
-In file mode, saving a GitHub token immediately pushes the open state to
-`cb-state.json` in the course's GitHub repo, even when that state is the empty
-starting grid. Connecting must never overwrite a non-empty schedule on GitHub with
-an empty one. One possible approach: load from GitHub when connecting, and push only
-after that.
-
 ### T003 · Commit DS 5001 working state
 
 Repo: ~/Repos/Courses/DS5001/DS5001-2027-01/cb-repo
@@ -49,6 +41,16 @@ Repo: ~/Repos/Courses/DS5001/DS5001-2027-01/cb-repo
 ## Closed
 
 Work before 2026-12-10, when this file was started, is in `git log`.
+
+### T002 · Connecting GitHub must not push an empty schedule
+
+In file mode, saving a GitHub token immediately pushes the open state to
+`cb-state.json` in the course's GitHub repo, even when that state is the empty
+starting grid. Connecting must never overwrite a non-empty schedule on GitHub with
+an empty one. One possible approach: load from GitHub when connecting, and push only
+after that.
+
+Done 2026-12-11
 
 ### T006 · Move the Canvas token out of the repo and rotate it
 

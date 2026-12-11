@@ -738,7 +738,7 @@ table#schedule th {
       </ul>
       <h3>Saving &amp; Importing</h3>
       <ul>
-        <li>If GitHub sync is configured (🔗 in the header), every change auto-commits to your repo within 2 seconds. State loads from GitHub on every page open — any browser, any device.</li>
+        <li>If GitHub sync is configured (🔗 in the header), every change auto-commits to your repo within 2 seconds. State loads from GitHub on every page open — any browser, any device. Connecting loads the schedule already on GitHub; if this browser has a different one, you're asked before it is replaced.</li>
         <li>Without GitHub sync, state saves to <strong>localStorage</strong> only — clearing your browser data will erase it.</li>
         <li>Use <strong>Save state (JSON)</strong> for a portable backup; <strong>Load state (JSON)</strong> to restore. When GitHub sync is active, loading a JSON also pushes it to GitHub.</li>
         <li><strong>Import Cards (CSV)</strong> adds cards to the palette. Expected columns: <code>title, type, module, description, url, url_label</code>. Duplicates are skipped.</li>
@@ -823,6 +823,7 @@ const GH_PATH      = '{{ github_json_path }}';
 const GH_ENABLED   = !!(GH_OWNER && GH_REPO && GH_PATH);
 const PAT_KEY      = 'cb-gh-pat';
 const SERVED       = location.protocol.startsWith('http');
+const HEADER_CONTAINERS = ['c-overview','c-resources','c-policies','c-assignments','c-notes'];
 
 const MODULES = {{ modules_json }};
 
@@ -986,34 +987,57 @@ function loadState() {
 
 function ghToken() { return localStorage.getItem(PAT_KEY) || ''; }
 
-let _ghSha = null;
+let _ghSha   = null;   // sha of the GitHub file this page last loaded or pushed
+let _ghReady = false;  // true once this page has read the GitHub file (or found none) with the current token
 
-async function ghLoad() {
-  if (!GH_ENABLED || !ghToken()) return false;
+// Read the state file from GitHub without changing anything here.
+// Returns {status: 'ok', sha, state}, {status: 'missing'} or {status: 'error', message}.
+async function ghFetch() {
   try {
     const r = await fetch(
       `https://api.github.com/repos/${GH_OWNER}/${GH_REPO}/contents/${GH_PATH}?ref=${GH_BRANCH}`,
-      { headers: { 'Authorization': `token ${ghToken()}`, 'Accept': 'application/vnd.github.v3+json' } }
+      { headers: { 'Authorization': `token ${ghToken()}`, 'Accept': 'application/vnd.github.v3+json' },
+        cache: 'no-store' }
     );
-    if (!r.ok) return false;
+    if (r.status === 404) return { status: 'missing' };
+    if (!r.ok) return { status: 'error', message: `GitHub returned HTTP ${r.status}` };
     const data = await r.json();
-    _ghSha = data.sha;
-    const s = JSON.parse(atob(data.content.replace(/\s/g, '')));
-    if (!s.cards || !s.containers) return false;
-    cards      = s.cards;
-    containers = s.containers;
-    cellLabels = s.cellLabels || {};
-    cellNotes  = s.cellNotes  || {};
-    weekNotes  = s.weekNotes  || {};
-    modules    = (s.modules && s.modules.length) ? s.modules : [...MODULES];
-    nextId     = s.nextId     || 1;
-    migrateCards();
-    return true;
-  } catch { return false; }
+    const bytes = Uint8Array.from(atob(data.content.replace(/\s/g, '')), c => c.charCodeAt(0));
+    const state = JSON.parse(new TextDecoder().decode(bytes));
+    if (!state.cards || !state.containers) {
+      return { status: 'error', message: `${GH_PATH} is not a course builder state file` };
+    }
+    return { status: 'ok', sha: data.sha, state };
+  } catch (e) { return { status: 'error', message: e.message || String(e) }; }
+}
+
+async function ghLoad() {
+  if (!GH_ENABLED || !ghToken()) return false;
+  const res = await ghFetch();
+  if (res.status === 'missing') _ghReady = true;   // no file yet: the first save creates it
+  if (res.status !== 'ok') return false;
+  _ghSha   = res.sha;
+  _ghReady = true;
+  _useGHState(res.state);
+  return true;
+}
+
+function _useGHState(s) {
+  cards      = s.cards;
+  containers = s.containers;
+  cellLabels = s.cellLabels || {};
+  cellNotes  = s.cellNotes  || {};
+  weekNotes  = s.weekNotes  || {};
+  modules    = (s.modules && s.modules.length) ? s.modules : [...MODULES];
+  nextId     = s.nextId     || 1;
+  migrateCards();
 }
 
 async function ghSave() {
   if (!GH_ENABLED || !ghToken()) return;
+  // Never push before this page has read what is on GitHub: an empty or stale
+  // schedule here could otherwise overwrite the one there.
+  if (!_ghReady) { showSaveStatus('⚠ GitHub not loaded'); return; }
   const content = btoa(unescape(encodeURIComponent(JSON.stringify(getState(), null, 2))));
   const body = { message: `Save ${GH_PATH}`, content, branch: GH_BRANCH };
   if (_ghSha) body.sha = _ghSha;
@@ -1048,15 +1072,70 @@ function toggleGHPopover() {
   }
 }
 function closeGHPopover() { document.getElementById('gh-popover').classList.remove('open'); }
-function saveGHToken() {
+// True if this browser holds schedule work that loading from GitHub would replace:
+// a saved state (every edit saves one) with at least one card, label or note.
+function hasLocalWork() {
+  if (!localStorage.getItem(STORAGE_KEY)) return false;
+  const filled = o => Object.values(o || {}).some(v => String(v || '').trim());
+  return Object.keys(cards).length > 0 || filled(cellLabels) || filled(cellNotes) || filled(weekNotes);
+}
+
+// Connecting reads GitHub first and pushes only when that cannot replace a
+// schedule there with an empty or unrelated one.
+async function saveGHToken() {
   const t = document.getElementById('gh-token-input').value.trim();
-  if (t) localStorage.setItem(PAT_KEY, t); else localStorage.removeItem(PAT_KEY);
+  if (!t) { clearGHToken(); return; }
   closeGHPopover();
+  clearTimeout(_ghSaveTimer);
+  _ghReady = false;
+  localStorage.setItem(PAT_KEY, t);
   updateGHStatus();
-  if (t) ghSave();
+  showSaveStatus('↓ GitHub…');
+  const res = await ghFetch();
+
+  if (res.status === 'error') {
+    clearGHToken();
+    alert(`Could not read ${GH_PATH} from ${GH_OWNER}/${GH_REPO} (${res.message}). Not connected.`);
+    return;
+  }
+  if (res.status === 'missing') {
+    // Nothing on GitHub to overwrite: create the file if there is anything to save.
+    _ghSha = null;
+    _ghReady = true;
+    if (hasLocalWork()) ghSave(); else showSaveStatus('✓ GitHub connected');
+    return;
+  }
+  if (res.sha === _ghSha) {
+    // GitHub still has the version this page loaded or last pushed, so anything
+    // different here is a later edit (e.g. made while disconnected): push it.
+    _ghReady = true;
+    ghSave();
+    return;
+  }
+  const nRemote = Object.keys(res.state.cards).length;
+  const nLocal  = Object.keys(cards).length;
+  if (hasLocalWork() && !confirm(
+      `${GH_OWNER}/${GH_REPO} already has a schedule (${nRemote} cards).\n\n`
+    + `OK: load it here, replacing the schedule in this browser (${nLocal} cards).\n`
+    + `Cancel: stay disconnected and change nothing.`)) {
+    clearGHToken();
+    showSaveStatus('Not connected');
+    return;
+  }
+  _ghSha   = res.sha;
+  _ghReady = true;
+  _useGHState(res.state);
+  for (const cid of ['palette', 'bin', ...HEADER_CONTAINERS]) if (!containers[cid]) containers[cid] = [];
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(getState()));
+  populateModuleSelects();
+  renderMatrix();
+  for (const cid of ['palette', 'bin', ...HEADER_CONTAINERS]) renderContainer(cid);
+  showSaveStatus('✓ Loaded from GitHub');
 }
 function clearGHToken() {
   localStorage.removeItem(PAT_KEY);
+  clearTimeout(_ghSaveTimer);
+  _ghReady = false;
   closeGHPopover();
   updateGHStatus();
 }
@@ -1252,7 +1331,7 @@ async function initApp() {
   populateModuleSelects();
   renderMatrix();
   renderContainer('palette');
-  for (const cid of ['c-overview','c-resources','c-policies','c-assignments','c-notes']) {
+  for (const cid of HEADER_CONTAINERS) {
     if (!containers[cid]) containers[cid] = [];
     renderContainer(cid);
     const col = document.querySelector(`[data-container="${cid}"]`)?.closest('.course-header-col');
